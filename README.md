@@ -18,7 +18,6 @@ You can think of it as a data source, or a knowledgeable companion that
 can provide comprehensive book information for online booksellers,
 libraries, book-related startups, bookworms, and more.
 
-> [!CAUTION]
 > The API is unstable, doesn't have a tagged release yet, and may change
 > at any time. Use at your own risk.
 
@@ -68,6 +67,15 @@ You can find more documentation in the [docs/ directory](docs/).
 Anyone can help make **librario** better. Check out [the contribution
 guidelines](CONTRIBUTING.md) and [the development
 instructions](docs/development.md) for more information.
+
+## Resources
+
+The following resources are available:
+
+- [Support and general discussions](https://lists.sr.ht/~pagina394/librario-discuss).
+- [Patches and development related questions](https://lists.sr.ht/~pagina394/librario-devel).
+- [Instructions on how to prepare patches](https://git-send-email.io/).
+- [Feature requests and bug reports](https://todo.sr.ht/~pagina394/librario).
 
 ---
 
