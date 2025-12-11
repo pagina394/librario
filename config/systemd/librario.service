@@ -1,0 +1,46 @@
+[Unit]
+Description=The internet's source of information about books
+Documentation=https://sr.ht/~pagina394/librario/
+After=network.target network-online.target
+Requires=network-online.target
+
+[Service]
+Type=simple
+User=librario
+Group=librario
+
+ExecStart=/usr/local/bin/librarioctl start --config /etc/librario/config.json
+ExecStop=/usr/local/bin/librarioctl stop --config /etc/librario/config.json
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+LoadCredentialEncrypted=librario-key:/etc/librario/credentials/librario-key
+LoadCredentialEncrypted=librario-database-password:/etc/librario/credentials/librario-database-password
+LoadCredentialEncrypted=librario-google-books:/etc/librario/credentials/librario-google-books
+LoadCredentialEncrypted=librario-hardcover:/etc/librario/credentials/librario-hardcover
+LoadCredentialEncrypted=librario-isbndb:/etc/librario/credentials/librario-isbndb
+LoadCredentialEncrypted=librario-tlscertificate:/etc/librario/credentials/librario-tlscertificate
+LoadCredentialEncrypted=librario-tlskey:/etc/librario/credentials/librario-tlskey
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_INET
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/run/librario /var/run/librario /srv/librario
+ReadOnlyPaths=/etc/librario
+AppArmorProfile=librario
+
+[Install]
+WantedBy=multi-user.target

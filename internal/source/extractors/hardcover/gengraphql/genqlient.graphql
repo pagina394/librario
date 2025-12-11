@@ -1,0 +1,48 @@
+query GetEditionByISBN($isbn: String!) {
+  editions(where: {_or: [{isbn_13: {_eq: $isbn}}, {isbn_10: {_eq: $isbn}}]}) {
+    title
+    subtitle
+    isbn_13
+    isbn_10
+    pages
+    release_date
+    publisher {
+      name
+    }
+    edition_format
+    edition_information
+    image {
+      url
+    }
+    language {
+      code2
+    }
+    contributions {
+      author {
+        name
+      }
+      contribution
+    }
+    book {
+      slug
+      reviews_count
+      ratings_count
+      rating
+      book_series {
+        position
+        series {
+          name
+          is_completed
+        }
+      }
+      taggings {
+        tag {
+          tag
+          tag_category {
+            category
+          }
+        }
+      }
+    }
+  }
+}

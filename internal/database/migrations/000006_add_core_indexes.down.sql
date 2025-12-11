@@ -1,0 +1,9 @@
+DROP INDEX IF EXISTS idx_vendor_prices_book_current;
+DROP INDEX IF EXISTS idx_book_links_book_url;
+DROP INDEX IF EXISTS idx_books_isbn10;
+DROP INDEX IF EXISTS idx_books_isbn13;
+DROP INDEX IF EXISTS idx_subject_categories_type;
+DROP INDEX IF EXISTS idx_subject_categories_name_type;
+DROP INDEX IF EXISTS idx_series_name;
+DROP INDEX IF EXISTS idx_contributors_name;
+DROP INDEX IF EXISTS idx_publishers_name;

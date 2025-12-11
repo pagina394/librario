@@ -1,0 +1,29 @@
+{
+  "service": {
+    "name": "librario",
+    "baseURL": "https://api.librario.dev",
+    "contact": "hello@librario.dev",
+    "homepage": "https:/sr.ht/~pagina394/librario/"
+  },
+  "server": {
+    "address": ":1984",
+    "pid": "/var/run/librario/librario.pid",
+    "readTimeout": "5s",
+    "writeTimeout": "10s",
+    "idleTimeout": "30s"
+  },
+  "database": {
+    "name": "librario",
+    "host": "localhost",
+    "user": "librario",
+    "port": 5432,
+    "maxConns": 25,
+    "minConns": 5,
+    "minIdleConns": 6,
+    "maxConnLifetime": "1h",
+    "maxConnIdleTime": "30m"
+  },
+  "storage": {
+    "path": "/srv/librario/data"
+  }
+}

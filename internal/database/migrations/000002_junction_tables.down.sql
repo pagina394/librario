@@ -1,0 +1,3 @@
+DROP TABLE IF EXISTS book_subjects CASCADE;
+DROP TABLE IF EXISTS book_series CASCADE;
+DROP TABLE IF EXISTS book_contributors CASCADE;

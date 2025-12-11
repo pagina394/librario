@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2025 The Página 394 Team <hello@pagina394.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+version = 1
+
+[[annotations]]
+path = [
+  ".assets/*",
+  ".claude/**",
+  ".dev/*",
+  ".editorconfig",
+  ".gitignore",
+  "LICENSE-3rdparty.csv",
+  "config/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2025 The Página 394 Team <hello@pagina394.com>"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = [
+  "docs/librario.1.scd",
+  "docs/librario.5.scd"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2025 The Página 394 Team <hello@pagina394.com>"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = [
+  "go.sum",
+  "internal/database/gendb/**",
+  "internal/database/migrations/*",
+  "internal/source/extractors/hardcover/gengraphql/*"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2025 The Página 394 Team <hello@pagina394.com>"
+SPDX-License-Identifier = "AGPL-3.0-only"

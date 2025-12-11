@@ -1,0 +1,22 @@
+---
+image: 'archlinux'
+packages:
+  - 'go'
+  - 'npm'
+  - 'sqlfluff'
+  - 'reuse'
+  - 'make'
+sources:
+  - 'https://git.sr.ht/~pagina394/librario'
+tasks:
+  - lint-go: |
+      cd librario
+      export PATH="${HOME}/go/bin:${PATH}"
+      make lint/go
+  - lint-sql: |
+      cd librario
+      npm install -g squawk-cli
+      make lint/sql
+  - lint-licenses: |
+      cd librario
+      make lint/licenses

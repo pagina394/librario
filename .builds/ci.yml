@@ -1,0 +1,25 @@
+---
+image: 'archlinux'
+packages:
+  - 'go'
+  - 'scdoc'
+  - 'make'
+sources:
+  - 'https://git.sr.ht/~pagina394/librario'
+tasks:
+  - test-unit: |
+      cd librario
+      export PATH="${HOME}/go/bin:${PATH}"
+      make test/unit
+  - test-integration: |
+      cd librario
+      export PATH="${HOME}/go/bin:${PATH}"
+      make test/integration
+  - test-security: |
+      cd librario
+      export PATH="${HOME}/go/bin:${PATH}"
+      make test/security
+  - test-build: |
+      cd librario
+      export PATH="${HOME}/go/bin:${PATH}"
+      make

@@ -1,0 +1,21 @@
+{
+  "service": {
+    "name": "librario",
+    "baseURL": "https://localhost:1984",
+    "contact": "hello@librario.dev",
+    "homepage": "https:/sr.ht/~pagina394/librario/"
+  },
+  "server": {
+    "address": ":8080",
+    "pid": "/path/to/librario/repository/clone/.dev/librario.pid"
+  },
+  "database": {
+    "name": "librario",
+    "host": "localhost",
+    "user": "librario",
+    "port": 5432
+  },
+  "storage": {
+    "path": "/path/to/librario/repository/clone/.dev/data"
+  }
+}

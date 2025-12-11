@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS vendor_prices CASCADE;
