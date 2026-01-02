@@ -71,16 +71,6 @@ sudo journalctl -u 'librario' -f
 sudo journalctl -u 'librario' -b
 ```
 
-#### Cache management
-
-Assuming you're using NGINX as your reverse proxy and using our example
-configuration, you can clear the NGINX cache as follows:
-
-```bash
-sudo rm -rf '/var/cache/nginx/librario_cache/*'
-sudo systemctl reload nginx
-```
-
 #### Backup management
 
 Back up your PostgreSQL database and cover image storage regularly to

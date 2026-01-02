@@ -33,13 +33,11 @@ useradd -r -s '/sbin/nologin' -U 'librario'
 sudo mkdir -p '/etc/librario/credentials'
 sudo mkdir -p '/var/run/librario'
 sudo mkdir -p '/srv/librario/data'
-sudo mkdir -p '/var/cache/nginx/librario_cache'
 
 # Set proper ownership and permissions.
 sudo chown -R 'librario:librario' '/etc/librario'
 sudo chown -R 'librario:librario' '/var/run/librario'
 sudo chown -R 'librario:librario' '/srv/librario'
-sudo chown -R 'root:root' '/var/cache/nginx/librario_cache'
 sudo chmod 750 '/etc/librario'
 sudo chmod 750 '/var/run/librario'
 sudo chmod 750 '/srv/librario'

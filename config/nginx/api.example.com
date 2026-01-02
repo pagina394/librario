@@ -1,10 +1,3 @@
-proxy_cache_path /var/cache/nginx/librario_cache
-  levels=1:2
-  keys_zone=librario_cache:10m
-  max_size=10g
-  inactive=60m
-  use_temp_path=off;
-
 limit_req_zone $binary_remote_addr zone=librario_api:10m rate=10r/s;
 
 upstream librario_backend {
@@ -28,14 +21,6 @@ server {
 
     location / {
         limit_req zone=librario_api burst=5 nodelay;
-
-        proxy_cache librario_cache;
-        proxy_cache_key $request_uri;
-        proxy_cache_valid 200 1d;
-        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
-        proxy_cache_background_update on;
-        proxy_cache_lock on;
-        add_header Cache-Status $upstream_cache_status;
 
         proxy_pass https://librario_backend;
 
