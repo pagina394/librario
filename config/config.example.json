@@ -6,6 +6,10 @@
     "homepage": "https:/sr.ht/~pagina394/librario/"
   },
   "server": {
+    "cache": {
+      "enabled": true,
+      "capacity": 10000
+    },
     "address": ":1984",
     "pid": "/var/run/librario/librario.pid",
     "readTimeout": "5s",

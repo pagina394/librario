@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"git.sr.ht/~jamesponddotco/credential-go"
+	"go.cipher.host/cmdkit"
 	"go.cipher.host/x/xerrors"
 	"go.cipher.host/x/xtime"
 	"go.pagina394.com/librario/internal/meta"
@@ -23,15 +24,20 @@ const (
 
 	// ErrServerMissingTLSConfig is the error returned when the TLS configuration is missing.
 	ErrServerMissingTLSConfig xerrors.Error = "missing TLS configuration"
+
+	// ErrCacheInvalidCapacity is returned when the cache capacity is invalid.
+	ErrCacheInvalidCapacity cmdkit.Error = "cache capacity must be greater than zero when caching is enabled"
 )
 
 // Default server configuration values.
 const (
-	defaultServerAddress      string = ":1984"
-	defaultServerPID          string = "/var/run/" + meta.Name + "/" + meta.Name + ".pid"
-	defaultServerReadTimeout         = xtime.Duration(5 * time.Second)
-	defaultServerWriteTimeout        = xtime.Duration(10 * time.Second)
-	defaultServerIdleTimeout         = xtime.Duration(30 * time.Second)
+	defaultServerCacheEnabled  bool   = true
+	defaultServerCacheCapacity int    = 10000
+	defaultServerAddress       string = ":1984"
+	defaultServerPID           string = "/var/run/" + meta.Name + "/" + meta.Name + ".pid"
+	defaultServerReadTimeout          = xtime.Duration(5 * time.Second)
+	defaultServerWriteTimeout         = xtime.Duration(10 * time.Second)
+	defaultServerIdleTimeout          = xtime.Duration(30 * time.Second)
 )
 
 // TLS represents the TLS configuration.
@@ -43,10 +49,22 @@ type TLS struct {
 	Key []byte
 }
 
+// Cache represents the cache configuration.
+type Cache struct {
+	// Enabled determines whether response caching is active.
+	Enabled bool `json:"enabled"`
+
+	// Capacity is the maximum number of items the cache can hold.
+	Capacity int `json:"capacity"`
+}
+
 // Server represents the basic server configuration.
 type Server struct {
 	// TLS is the TLS configuration.
 	TLS *TLS
+
+	// Cache is the response cache configuration.
+	Cache *Cache `json:"cache"`
 
 	// Address is the address to listen on.
 	Address string `json:"address"`
@@ -78,6 +96,10 @@ func (s *Server) validate() error {
 
 	if s.TLS == nil {
 		return ErrServerMissingTLSConfig
+	}
+
+	if s.Cache != nil && s.Cache.Enabled && s.Cache.Capacity <= 0 {
+		return ErrCacheInvalidCapacity
 	}
 
 	return nil
@@ -123,5 +145,12 @@ func (s *Server) setDefaults() {
 
 	if s.IdleTimeout == 0 {
 		s.IdleTimeout = defaultServerIdleTimeout
+	}
+
+	if s.Cache == nil {
+		s.Cache = &Cache{
+			Enabled:  defaultServerCacheEnabled,
+			Capacity: defaultServerCacheCapacity,
+		}
 	}
 }
