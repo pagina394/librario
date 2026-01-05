@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jedisct1/go-sieve-cache/pkg/sievecache"
 	"go.cipher.host/x/xcrypto/xtls"
 	"go.cipher.host/x/xerrors"
 	"go.cipher.host/x/xnet/xhttp/xmiddleware"
@@ -42,8 +43,9 @@ type Instance struct {
 	httpServer *http.Server
 }
 
-// NewInstance creates a new server Instance.
-func NewInstance(logger *slog.Logger, cfg *config.Config, db *database.DB, services *Services, storageProvider storage.Provider) (*Instance, error) {
+// NewInstance creates a new server Instance. The responseCache parameter can be
+// nil to disable response caching.
+func NewInstance(logger *slog.Logger, cfg *config.Config, db *database.DB, services *Services, storageProvider storage.Provider, responseCache *sievecache.SyncSieveCache[string, []byte]) (*Instance, error) {
 	cert, err := tls.X509KeyPair(cfg.Server.TLS.Certificate, cfg.Server.TLS.Key)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrTLSCertificates, err)
@@ -60,7 +62,7 @@ func NewInstance(logger *slog.Logger, cfg *config.Config, db *database.DB, servi
 
 	var (
 		notFoundHandler = handler.NewNotFoundHandler(logger)
-		bookHandler     = handler.NewBookHandler(logger, services.Book)
+		bookHandler     = handler.NewBookHandler(logger, services.Book, responseCache)
 		coverHandler    = handler.NewCoverHandler(logger, storageProvider)
 		healthHandler   = handler.NewHealthHandler(logger, services.Health)
 	)
@@ -91,7 +93,10 @@ func NewInstance(logger *slog.Logger, cfg *config.Config, db *database.DB, servi
 
 // Start starts the server instance.
 func (i *Instance) Start() error {
-	var key string
+	var (
+		key   string
+		cache string
+	)
 
 	if i.cfg.Secrets.IsServiceKeyGenerated() {
 		key = i.cfg.Secrets.ServiceKey
@@ -99,9 +104,16 @@ func (i *Instance) Start() error {
 		key = "REDACTED"
 	}
 
+	if !i.cfg.Server.Cache.Enabled || meta.IsCacheDisabled() {
+		cache = "disabled"
+	} else {
+		cache = "enabled"
+	}
+
 	i.logger.Info("initializing server instance",
 		slog.String("address", i.cfg.Server.Address),
 		slog.String("version", meta.Version),
+		slog.String("cache", cache),
 		slog.String("key", key),
 	)
 

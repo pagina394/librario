@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/bytedance/sonic"
+	"github.com/jedisct1/go-sieve-cache/pkg/sievecache"
 	"go.cipher.host/x/xcrypto/xrand"
 	"go.cipher.host/x/xnet/xhttp"
 	"go.pagina394.com/librario/internal/book"
+	"go.pagina394.com/librario/internal/cacheutil"
 	"go.pagina394.com/librario/internal/database"
 	"go.pagina394.com/librario/internal/isbn"
 	"go.pagina394.com/librario/internal/service"
@@ -26,13 +28,16 @@ import (
 type BookHandler struct {
 	logger  *slog.Logger
 	service *service.Book
+	cache   *sievecache.SyncSieveCache[string, []byte]
 }
 
-// NewBookHandler creates a new BookHandler instance.
-func NewBookHandler(logger *slog.Logger, srvce *service.Book) *BookHandler {
+// NewBookHandler creates a new BookHandler instance. The responseCache parameter
+// can be nil to disable caching.
+func NewBookHandler(logger *slog.Logger, srvce *service.Book, responseCache *sievecache.SyncSieveCache[string, []byte]) *BookHandler {
 	return &BookHandler{
 		logger:  logger,
 		service: srvce,
+		cache:   responseCache,
 	}
 }
 
@@ -54,7 +59,11 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reqStartTime = time.Now()
 	)
 
-	identifier := strings.TrimPrefix(r.URL.Path, "/v1/book/")
+	var (
+		identifier = strings.TrimPrefix(r.URL.Path, "/v1/book/")
+		skipCache  = r.URL.Query().Has("skip-cache")
+	)
+
 	identifier = strings.TrimSuffix(identifier, "/")
 
 	logger = logger.With(
@@ -82,6 +91,29 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ihttp.WriteErrorResponse(w, logger, detailError)
 
 		return
+	}
+
+	if h.cache != nil && !skipCache {
+		if cachedResponse, found := h.cache.Get(cacheutil.Key(r)); found {
+			w.Header().Set(cacheutil.HeaderKeyCacheStatus, cacheutil.HeaderValueCacheHit)
+			w.Header().Set(xhttp.HeaderKeyContentType, xhttp.HeaderValueApplicationJSON)
+			w.WriteHeader(http.StatusOK)
+
+			if _, err := w.Write(cachedResponse); err != nil {
+				logger.Error("failed to write cached response",
+					slog.Any("error", err),
+					slog.String("duration", time.Since(reqStartTime).String()),
+				)
+
+				return
+			}
+
+			logger.Info("cache hit",
+				slog.String("duration", time.Since(reqStartTime).String()),
+			)
+
+			return
+		}
 	}
 
 	var (
@@ -115,6 +147,11 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.cache != nil && !skipCache {
+		h.cache.Insert(cacheutil.Key(r), response)
+	}
+
+	w.Header().Set(cacheutil.HeaderKeyCacheStatus, cacheutil.HeaderValueCacheMiss)
 	w.Header().Set(xhttp.HeaderKeyContentType, xhttp.HeaderValueApplicationJSON)
 	w.WriteHeader(http.StatusOK)
 

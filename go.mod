@@ -11,11 +11,13 @@ require (
 	git.sr.ht/~jamesponddotco/credential-go v1.0.0
 	github.com/Khan/genqlient v0.8.1
 	github.com/bytedance/sonic v1.14.1
+	github.com/cespare/xxhash/v2 v2.3.0
 	github.com/golang-cz/devslog v0.0.15
 	github.com/golang-migrate/migrate/v4 v4.19.0
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/jackc/pgx/v5 v5.7.6
+	github.com/jedisct1/go-sieve-cache v0.1.8
 	go.cipher.host/cmdkit v1.0.2
 	go.cipher.host/x v1.0.1
 	golang.org/x/text v0.30.0

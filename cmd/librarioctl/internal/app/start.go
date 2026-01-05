@@ -14,6 +14,7 @@ import (
 	"syscall"
 
 	"github.com/golang-cz/devslog"
+	"github.com/jedisct1/go-sieve-cache/pkg/sievecache"
 	"go.cipher.host/cmdkit"
 	"go.pagina394.com/librario/cmd/librarioctl/internal/ierrors"
 	"go.pagina394.com/librario/internal/config"
@@ -157,7 +158,19 @@ func (c *startCommand) Action(_ []string) error {
 		}
 	)
 
-	srv, err := server.NewInstance(logger, cfg, db, services, storageProvider)
+	var responseCache *sievecache.SyncSieveCache[string, []byte]
+
+	if cfg.Server.Cache != nil && cfg.Server.Cache.Enabled && !meta.IsCacheDisabled() {
+		responseCache, err = sievecache.NewSync[string, []byte](cfg.Server.Cache.Capacity)
+		if err != nil {
+			return cmdkit.NewExitError(
+				fmt.Errorf("%w: %w", ErrStartServer, err),
+				ierrors.ErrCodeConfiguration,
+			)
+		}
+	}
+
+	srv, err := server.NewInstance(logger, cfg, db, services, storageProvider, responseCache)
 	if err != nil {
 		return cmdkit.NewExitError(
 			fmt.Errorf("%w: %w", ErrStartServer, err),
