@@ -52,3 +52,8 @@ func UserAgent() string {
 func IsDevelopment() bool {
 	return os.Getenv("LIBRARIO_ENVIRONMENT") == "development"
 }
+
+// IsCacheDisabled returns true if the service is running with cache disabled.
+func IsCacheDisabled() bool {
+	return os.Getenv("LIBRARIO_CACHE_DISABLED") == "true"
+}
