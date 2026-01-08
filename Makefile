@@ -135,7 +135,7 @@ licenses: # Runs go-licenses to check the licenses of the dependencies and gener
 	$(GO) run 'github.com/google/go-licenses@latest' report \
 		--template '.assets/license-3rdparty.tpl' \
 		--ignore 'go.pagina394.com/librario' \
-		'go.pagina394.com/librario' > 'LICENSE-3rdparty.csv'
+		'go.pagina394.com/librario/cmd/librarioctl' > 'LICENSE-3rdparty.csv'
 
 clean: # Cleans cache files from tests and deletes any build output.
 	$(RM) -rf $(OUTDIR) cover.out
