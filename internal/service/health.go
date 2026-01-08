@@ -31,7 +31,7 @@ func NewHealthService(logger *slog.Logger, db *database.DB) *HealthService {
 
 // Check performs a health check.
 func (s *HealthService) Check(ctx context.Context) *health.Check {
-	var checkResults []health.Result
+	checkResults := make([]health.Result, 0, 1)
 
 	checkResults = append(checkResults, s.checkDatabase(ctx))
 
