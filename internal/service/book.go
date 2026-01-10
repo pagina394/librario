@@ -16,12 +16,16 @@ import (
 	"go.pagina394.com/librario/internal/book"
 	"go.pagina394.com/librario/internal/database"
 	"go.pagina394.com/librario/internal/source"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
 	// ErrAllExtractors is returned when all configured extractors fail to fetch
 	// book data.
 	ErrAllExtractors xerrors.Error = "all extractors failed for ISBN"
+
+	// ErrFetchCoalesced is returned when a coalesced fetch operation fails.
+	ErrFetchCoalesced xerrors.Error = "coalesced fetch failed"
 
 	// ErrNoExtractors is returned when no extractors are configured.
 	ErrNoExtractors xerrors.Error = "no extractors configured"
@@ -33,9 +37,10 @@ const (
 // Book provides application logic for book-related operations. It orchestrates
 // data flow between sources and the database.
 type Book struct {
-	logger     *slog.Logger
+	fetchGroup singleflight.Group
 	db         database.Store
 	merger     source.Merger
+	logger     *slog.Logger
 	extractors []source.Extractor
 }
 
@@ -79,7 +84,19 @@ func (s *Book) GetBook(ctx context.Context, isbn string) (*book.Metadata, error)
 
 	s.logger.Info("book not found in database, fetching from external sources", "isbn", isbn)
 
-	return s.FetchAndStoreBook(ctx, isbn)
+	result, err, _ := s.fetchGroup.Do(isbn, func() (any, error) {
+		return s.FetchAndStoreBook(ctx, isbn)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrFetchCoalesced, err)
+	}
+
+	metadata, ok := result.(*book.Metadata)
+	if !ok {
+		return nil, fmt.Errorf("%w: unexpected result type", ErrFetchCoalesced)
+	}
+
+	return metadata, nil
 }
 
 // FetchAndStoreBook fetches book data for a given ISBN from all configured

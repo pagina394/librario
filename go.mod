@@ -20,6 +20,7 @@ require (
 	github.com/jedisct1/go-sieve-cache v0.1.8
 	go.cipher.host/cmdkit v1.0.2
 	go.cipher.host/x v1.0.1
+	golang.org/x/sync v0.17.0
 	golang.org/x/text v0.30.0
 	pgregory.net/rapid v1.2.0
 )
@@ -41,6 +42,5 @@ require (
 	github.com/vektah/gqlparser/v2 v2.5.19 // indirect
 	golang.org/x/arch v0.0.0-20210923205945-b76863e36670 // indirect
 	golang.org/x/crypto v0.38.0 // indirect
-	golang.org/x/sync v0.17.0 // indirect
 	golang.org/x/sys v0.33.0 // indirect
 )

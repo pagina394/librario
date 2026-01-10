@@ -25,4 +25,5 @@ go.cipher.host/x,MIT,https://github.com/cipherdothost/x-go/blob/v1.0.1/LICENSE.m
 golang.org/x/arch/x86/x86asm,BSD-3-Clause,https://cs.opensource.google/go/x/arch/+/b76863e3:LICENSE,2015 The Go Authors
 golang.org/x/crypto/pbkdf2,BSD-3-Clause,https://cs.opensource.google/go/x/crypto/+/v0.38.0:LICENSE,2009 The Go Authors
 golang.org/x/sync/semaphore,BSD-3-Clause,https://cs.opensource.google/go/x/sync/+/v0.17.0:LICENSE,2009 The Go Authors
+golang.org/x/sync,BSD-3-Clause,https://cs.opensource.google/go/x/sync/+/v0.17.0:LICENSE,2009 The Go Authors
 golang.org/x/text,BSD-3-Clause,https://cs.opensource.google/go/x/text/+/v0.30.0:LICENSE,2009 The Go Authors
