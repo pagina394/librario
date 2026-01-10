@@ -59,10 +59,7 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reqStartTime = time.Now()
 	)
 
-	var (
-		identifier = strings.TrimPrefix(r.URL.Path, "/v1/book/")
-		skipCache  = r.URL.Query().Has("skip-cache")
-	)
+	identifier := strings.TrimPrefix(r.URL.Path, "/v1/book/")
 
 	identifier = strings.TrimSuffix(identifier, "/")
 
@@ -93,7 +90,7 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.cache != nil && !skipCache {
+	if h.cache != nil {
 		if cachedResponse, found := h.cache.Get(cacheutil.Key(r)); found {
 			w.Header().Set(cacheutil.HeaderKeyCacheStatus, cacheutil.HeaderValueCacheHit)
 			w.Header().Set(xhttp.HeaderKeyContentType, xhttp.HeaderValueApplicationJSON)
@@ -147,7 +144,7 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.cache != nil && !skipCache {
+	if h.cache != nil {
 		h.cache.Insert(cacheutil.Key(r), response)
 	}
 
