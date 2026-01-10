@@ -14,18 +14,22 @@ import (
 
 	"go.cipher.host/x/xnet/xhttp"
 	"go.pagina394.com/librario/internal/source"
+	"golang.org/x/time/rate"
 )
 
-// baseURL is the base URL for the API.
-const baseURL string = "https://www.googleapis.com/"
+const (
+	// baseURL is the base URL for the API.
+	baseURL string = "https://www.googleapis.com/"
+
+	// requestsPerSecond is the rate limit for the Google Books API free tier.
+	requestsPerSecond int = 1
+)
 
 // Client represents a client for the Google Books API.
 type Client struct {
-	// doer is the HTTP client used to make requests to the API.
-	doer xhttp.Doer
-
-	// key is the API key used to authenticate requests.
-	key string
+	limiter *rate.Limiter
+	doer    xhttp.Doer
+	key     string
 }
 
 // NewClient returns a new Client instance which can be used to make requests to
@@ -34,13 +38,18 @@ type Client struct {
 // The Doer needs to handle authorization headers.
 func NewClient(doer xhttp.Doer, key string) *Client {
 	return &Client{
-		doer: doer,
-		key:  key,
+		limiter: rate.NewLimiter(rate.Limit(requestsPerSecond), requestsPerSecond),
+		doer:    doer,
+		key:     key,
 	}
 }
 
 // do executes an HTTP request and returns the response.
 func (c *Client) do(req *http.Request) (*response, error) {
+	if err := c.limiter.Wait(req.Context()); err != nil {
+		return nil, fmt.Errorf("%w: %w", source.ErrRateLimited, err)
+	}
+
 	req.Header.Set(xhttp.HeaderKeyAccept, xhttp.HeaderValueApplicationJSON)
 
 	resp, err := c.doer.Do(req)

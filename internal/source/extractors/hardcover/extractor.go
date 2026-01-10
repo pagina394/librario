@@ -62,6 +62,10 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 		return nil, fmt.Errorf("%w: %s", isbn.ErrInvalidISBN, identifier)
 	}
 
+	if err := e.client.Wait(ctx); err != nil {
+		return nil, err
+	}
+
 	bookData, err := gengraphql.GetEditionByISBN(ctx, e.client.graphqlClient, identifier)
 	if err != nil {
 		return nil, fmt.Errorf("%w (%s): %w", source.ErrFetchDataFailed, e.Name(), err)

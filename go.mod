@@ -22,6 +22,7 @@ require (
 	go.cipher.host/x v1.0.1
 	golang.org/x/sync v0.17.0
 	golang.org/x/text v0.30.0
+	golang.org/x/time v0.5.0
 	pgregory.net/rapid v1.2.0
 )
 

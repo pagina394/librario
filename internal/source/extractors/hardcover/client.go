@@ -5,16 +5,26 @@
 package hardcover
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/Khan/genqlient/graphql"
 	"go.cipher.host/x/xnet/xhttp"
+	"go.pagina394.com/librario/internal/source"
+	"golang.org/x/time/rate"
 )
 
-// baseURL is the base URL for the API.
-const baseURL string = "https://api.hardcover.app"
+const (
+	// baseURL is the base URL for the API.
+	baseURL string = "https://api.hardcover.app"
 
-// Client represents a client for the Google Books API.
+	// requestsPerSecond is the rate limit for the Hardcover API.
+	requestsPerSecond int = 1
+)
+
+// Client represents a client for the Hardcover.app API.
 type Client struct {
-	// graphqlClient is the client used to make GraphQL requests.
+	limiter       *rate.Limiter
 	graphqlClient graphql.Client
 }
 
@@ -24,6 +34,16 @@ type Client struct {
 // The Doer needs to handle authorization headers.
 func NewClient(doer xhttp.Doer) *Client {
 	return &Client{
+		limiter:       rate.NewLimiter(rate.Limit(requestsPerSecond), requestsPerSecond),
 		graphqlClient: graphql.NewClient(baseURL+"/v1/graphql", doer),
 	}
+}
+
+// Wait blocks until the rate limiter allows a request to proceed.
+func (c *Client) Wait(ctx context.Context) error {
+	if err := c.limiter.Wait(ctx); err != nil {
+		return fmt.Errorf("%w: %w", source.ErrRateLimited, err)
+	}
+
+	return nil
 }

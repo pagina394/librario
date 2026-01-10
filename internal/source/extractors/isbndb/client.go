@@ -14,6 +14,7 @@ import (
 
 	"go.cipher.host/x/xnet/xhttp"
 	"go.pagina394.com/librario/internal/source"
+	"golang.org/x/time/rate"
 )
 
 const (
@@ -27,12 +28,13 @@ const (
 	ProBaseURL string = "https://api.pro.isbndb.com"
 )
 
+// requestsPerSecond is the rate limit for the ISBNDB Pro plan.
+const requestsPerSecond int = 5
+
 // Client represents a client for the ISBNDB API.
 type Client struct {
-	// doer is the HTTP client used to make requests to the API.
-	doer xhttp.Doer
-
-	// baseURL is the base URL for the API.
+	limiter *rate.Limiter
+	doer    xhttp.Doer
 	baseURL string
 }
 
@@ -42,6 +44,7 @@ type Client struct {
 // The Doer needs to handle authorization headers.
 func NewClient(doer xhttp.Doer, baseURL string) *Client {
 	return &Client{
+		limiter: rate.NewLimiter(rate.Limit(requestsPerSecond), requestsPerSecond),
 		doer:    doer,
 		baseURL: baseURL,
 	}
@@ -49,6 +52,10 @@ func NewClient(doer xhttp.Doer, baseURL string) *Client {
 
 // do executes an HTTP request and returns the response.
 func (c *Client) do(req *http.Request) (*response, error) {
+	if err := c.limiter.Wait(req.Context()); err != nil {
+		return nil, fmt.Errorf("%w: %w", source.ErrRateLimited, err)
+	}
+
 	req.Header.Set(xhttp.HeaderKeyAccept, xhttp.HeaderValueApplicationJSON)
 
 	resp, err := c.doer.Do(req)
