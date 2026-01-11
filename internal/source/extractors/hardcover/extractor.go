@@ -141,7 +141,19 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 		})
 	}
 
-	annasArchiveURL, err := book.AnnasArchiveURL(metadata.Identifiers, metadata.Publication.Publisher.Name, metadata.Contributors[0].Name, metadata.Title.Main, metadata.Publication.Language)
+	var author string
+
+	if len(metadata.Contributors) > 0 {
+		for _, contributor := range metadata.Contributors {
+			if contributor.Role == "Author" {
+				author = contributor.Name
+
+				break
+			}
+		}
+	}
+
+	annasArchiveURL, err := book.AnnasArchiveURL(metadata.Identifiers, metadata.Publication.Publisher.Name, author, metadata.Title.Main, metadata.Publication.Language)
 	if err == nil {
 		metadata.Links = append(metadata.Links, book.Link{
 			Name: book.LinkNameAnnasArchive,
