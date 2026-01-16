@@ -19,7 +19,7 @@ tasks:
       make lint/go
   - lint-sql: |
       cd librario
-      npm install -g squawk-cli
+      sudo npm install -g squawk-cli
       make lint/sql
   - lint-licenses: |
       cd librario
