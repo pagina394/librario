@@ -69,7 +69,13 @@ func (c *Client) do(req *http.Request) (*response, error) {
 		}
 	}()
 
-	buffer := bytes.NewBuffer(make([]byte, 0, resp.ContentLength))
+	var buffer *bytes.Buffer
+
+	if resp.ContentLength > 0 {
+		buffer = bytes.NewBuffer(make([]byte, 0, resp.ContentLength))
+	} else {
+		buffer = bytes.NewBuffer(make([]byte, 0))
+	}
 
 	_, err = io.Copy(buffer, resp.Body)
 	if err != nil {
