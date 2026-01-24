@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"syscall"
 
+	"git.sr.ht/~jamesponddotco/imgdiet-go"
 	"github.com/golang-cz/devslog"
 	"github.com/jedisct1/go-sieve-cache/pkg/sievecache"
 	"go.cipher.host/cmdkit"
@@ -138,6 +139,9 @@ func (c *startCommand) Action(_ []string) error {
 			ierrors.ErrCodeDatabase,
 		)
 	}
+
+	imgdiet.Start(nil)
+	defer imgdiet.Stop() //nolint:wsl_v5 // come on, they should be together
 
 	var (
 		httpClient           = xhttp.NewClient("")

@@ -5,6 +5,7 @@
 package cover
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"net/http"
 	"sync"
 
+	"git.sr.ht/~jamesponddotco/imgdiet-go"
 	"go.cipher.host/x/xerrors"
 	"go.cipher.host/x/xnet/xhttp"
 )
@@ -95,10 +97,20 @@ func (rf *RemoteFetcher) Fetch(ctx context.Context, urls []string) (*Image, erro
 		return nil, fmt.Errorf("%w: %w", ErrDownloadImage, err)
 	}
 
+	image, err := imgdiet.Open(ctx, bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+
+	exported, err := image.Export(imgdiet.FormatJPEG, imgdiet.DefaultOptions())
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+
 	return &Image{
 		Format: largest.format,
 		URL:    largest.url,
-		Data:   data,
+		Data:   exported,
 		Width:  largest.width,
 		Height: largest.height,
 	}, nil

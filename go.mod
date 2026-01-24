@@ -9,6 +9,7 @@ go 1.25
 require (
 	git.sr.ht/~jamesponddotco/acopw-go v1.1.0
 	git.sr.ht/~jamesponddotco/credential-go v1.0.0
+	git.sr.ht/~jamesponddotco/imgdiet-go v1.0.0
 	github.com/Khan/genqlient v0.8.1
 	github.com/bytedance/sonic v1.14.1
 	github.com/cespare/xxhash/v2 v2.3.0
@@ -31,6 +32,7 @@ require (
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic/loader v0.3.0 // indirect
 	github.com/cloudwego/base64x v0.1.6 // indirect
+	github.com/cshum/vipsgen v1.3.1 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
 	github.com/hashicorp/go-cleanhttp v0.5.2 // indirect
 	github.com/hashicorp/go-multierror v1.1.1 // indirect

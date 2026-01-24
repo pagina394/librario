@@ -2,6 +2,8 @@ git.sr.ht/~jamesponddotco/acopw-go v1.1.0 h1:aQy124vFx0jD7PXy8i6SZjFSCYo9EtNg3zI
 git.sr.ht/~jamesponddotco/acopw-go v1.1.0/go.mod h1:thzceuVFS/fR8e28NG0lSKLntu2kgXcEKu/gynJ/Rx8=
 git.sr.ht/~jamesponddotco/credential-go v1.0.0 h1:sPeU9F2+pmW7uD4PzNUvxEVdcsjZRo+Ykg9V19aeDkw=
 git.sr.ht/~jamesponddotco/credential-go v1.0.0/go.mod h1:kZcSgGpswQVkMbQBYJYCAdbwuI4lVf2WN29xRDeC/wo=
+git.sr.ht/~jamesponddotco/imgdiet-go v1.0.0 h1:MqPcXt5ljCrQBUZyDWoXmLd4mixjY93rNpWM+hd7YQQ=
+git.sr.ht/~jamesponddotco/imgdiet-go v1.0.0/go.mod h1:2LEQkanDxSO8cOC/kieJUforiID7NT5f5OyDjp2YtjE=
 git.sr.ht/~jamesponddotco/xstd-go v0.11.1 h1:cg+YBzo9LMii2ogvRjz/0KpHw8s64ULDh9Fw6z3ynuE=
 git.sr.ht/~jamesponddotco/xstd-go v0.11.1/go.mod h1:2ImaAMHwlIUZQG4RDk7utC9ZG5HL+l6uQ3pwMjq1Q5s=
 github.com/Azure/go-ansiterm v0.0.0-20230124172434-306776ec8161 h1:L/gRVlceqvL25UVaW/CKtUDjefjrs0SPonmDGUVOYP0=
@@ -26,6 +28,8 @@ github.com/containerd/errdefs v1.0.0 h1:tg5yIfIlQIrxYtu9ajqY42W3lpS19XqdxRQeEwYG
 github.com/containerd/errdefs v1.0.0/go.mod h1:+YBYIdtsnF4Iw6nWZhJcqGSg/dwvV7tyJ/kCkyJ2k+M=
 github.com/containerd/errdefs/pkg v0.3.0 h1:9IKJ06FvyNlexW690DXuQNx2KA2cUJXx151Xdx3ZPPE=
 github.com/containerd/errdefs/pkg v0.3.0/go.mod h1:NJw6s9HwNuRhnjJhM7pylWwMyAkmCQvQ4GpJHEqRLVk=
+github.com/cshum/vipsgen v1.3.1 h1:deDY4MCgb0YNlQLBS1LSNknU02AUEex6p3L5/chZGls=
+github.com/cshum/vipsgen v1.3.1/go.mod h1:AmCpW+vKfu16ZFPN/PBgtLsAl3kt7c0y2uA4bD5Lzk8=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
