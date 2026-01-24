@@ -8,6 +8,10 @@ packages:
   - 'go'
   - 'scdoc'
   - 'make'
+  - 'libvips'
+  - 'libheif'
+  - 'lcms2'
+  - 'openjpeg2'
 sources:
   - 'https://git.sr.ht/~pagina394/librario'
 tasks:
