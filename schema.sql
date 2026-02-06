@@ -1,0 +1,195 @@
+CREATE TYPE media_type AS ENUM (
+    'PAPERBACK',
+    'HARDCOVER',
+    'MAGAZINE',
+    'EBOOK',
+    'AUDIOBOOK'
+);
+
+CREATE TABLE book (
+    id uuid PRIMARY KEY,
+    -- Hardcover API slug, if known
+    hardcover_slug text UNIQUE
+);
+
+CREATE TABLE publisher (
+    id uuid PRIMARY KEY,
+    publisher_name text NOT NULL,
+    description text,
+    url text
+);
+
+CREATE TABLE edition (
+    id uuid PRIMARY KEY,
+    ingress_date timestamp with time zone NOT NULL DEFAULT now(),
+
+    book_id uuid NOT NULL REFERENCES book (id),
+    publisher_id uuid NOT NULL REFERENCES publisher (id),
+
+    title text NOT NULL,
+    subtitle text,
+    publication_date timestamp with time zone NOT NULL,
+    media_type media_type,
+    isbn varchar(13) UNIQUE,
+    asin varchar(10) UNIQUE,
+    oclc bigint UNIQUE,
+
+    description_short text,
+    description_exerpt text,
+    description_full text,
+
+    -- ISO 639-1 set 2 language code, null for books with no linguistic content
+    lang varchar(2),
+    is_translation boolean,
+
+    -- ISO 3166 alpha-2 country code, null for worldwide release/unknown
+    country varchar(2),
+
+    -- Units in the smallest demonination, e.g. cents USD or Yen JPY
+    msrp bigint,
+    -- ISO 4217 currency code
+    msrp_currency varchar(3),
+
+    is_mature boolean,
+    review_count bigint,
+    rating_count bigint,
+    rating_average real
+);
+
+CREATE INDEX edition_title_ix ON edition (title);
+CREATE INDEX edition_subtitle_ix ON edition (subtitle);
+CREATE INDEX edition_lang_ix ON edition (lang);
+
+-- A link related to a book, e.g. where to obtain it
+CREATE TABLE book_link (
+    id uuid PRIMARY KEY,
+
+    book_id uuid NOT NULL REFERENCES book (id),
+    edition_id uuid REFERENCES edition (id),
+
+    title text NOT NULL,
+    url text NOT NULL
+);
+
+CREATE TYPE contributor_role AS ENUM (
+    'AUTHOR',
+    'EDITOR',
+    'TRANSLATOR',
+    'ARITST',
+    'OTHER',
+    'UNKNOWN'
+);
+
+CREATE TABLE contributor (
+    id uuid PRIMARY KEY,
+    contributor_name text NOT NULL
+);
+
+CREATE INDEX contributor_name_ix ON contributor (contributor_name);
+
+CREATE TABLE book_contributor (
+    id uuid PRIMARY KEY,
+
+    contributor_id uuid REFERENCES contributor (id) NOT NULL,
+    contributor_role contributor_role NOT NULL,
+    edition_id uuid REFERENCES edition (id) NOT NULL,
+
+    order_index bigint NOT NULL DEFAULT 0
+);
+
+CREATE TYPE subject_type AS ENUM (
+    'GENRE',
+    'CONTENT_WARNING',
+    'MOOD'
+);
+
+CREATE TABLE subject (
+    id uuid PRIMARY KEY,
+    subject_type subject_type NOT NULL,
+    subject_name text NOT NULL
+);
+
+CREATE TABLE book_subject (
+    id uuid PRIMARY KEY,
+
+    book_id uuid NOT NULL REFERENCES book (id),
+    subject_id uuid NOT NULL REFERENCES subject (id)
+);
+
+-- A collection of related books, e.g. a trilogy
+CREATE TABLE collection (
+    id uuid PRIMARY KEY,
+    collection_name text NOT NULL,
+    complete boolean NOT NULL
+);
+
+CREATE INDEX collection_name_ix ON collection (collection_name);
+
+CREATE TABLE book_collection (
+    id uuid PRIMARY KEY,
+    book_id uuid NOT NULL REFERENCES book (id),
+    collection_id uuid NOT NULL REFERENCES collection (id),
+    collection_index bigint
+);
+
+CREATE UNIQUE INDEX bool_collection_index ON
+book_collection (collection_id, collection_index);
+
+-- Vendor from which users can purchase books
+CREATE TABLE vendor (
+    id uuid PRIMARY KEY,
+    vendor_name text NOT NULL,
+    description text,
+    url text
+);
+
+CREATE INDEX vendor_name_ix ON vendor (vendor_name);
+
+CREATE TYPE product_condition AS ENUM (
+    'NEW',
+    'USED',
+    'REFURBISHED'
+);
+
+-- Sample of a price from a given vendor at a given moment for a given book
+CREATE TABLE vendor_price (
+    id uuid PRIMARY KEY,
+    sample_date timestamp with time zone NOT NULL DEFAULT now(),
+
+    vendor_id uuid NOT NULL REFERENCES vendor (id),
+    book_id uuid NOT NULL REFERENCES book (id),
+    -- null if the specific edition is unknown or unclear
+    edition_id uuid REFERENCES edition (id),
+
+    -- null if non-applicable, e.g. for ebooks
+    condition product_condition,
+    is_rental boolean NOT NULL,
+    url text NOT NULL,
+
+    -- Units in the smallest demonination, e.g. cents USD or Yen JPY
+    price bigint NOT NULL,
+    -- ISO 4217 currency code
+    currency varchar(3) NOT NULL
+);
+
+CREATE TYPE extractor AS ENUM (
+    'GOOGLE_BOOKS',
+    'ISBNDB',
+    'HARDCOVER',
+    'OPEN_LIBRARY',
+    'GOODREADS',
+    'ANNAS_ARCHIVE'
+);
+
+-- Record of each retrieval of book information from an upstream source
+CREATE TABLE ingress (
+    id uuid PRIMARY KEY,
+    ingress_date timestamp with time zone NOT NULL DEFAULT now(),
+    extractor extractor NOT NULL,
+    -- Raw payload from the extractor from which the ingressed data was
+    -- retrieved
+    payload json NOT NULL,
+    book_id uuid NOT NULL REFERENCES book (id),
+    -- If known:
+    edition_id uuid REFERENCES edition (id)
+);
