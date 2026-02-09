@@ -24,6 +24,7 @@ import (
 	"go.pagina394.com/librario/internal/meta"
 	"go.pagina394.com/librario/internal/server"
 	"go.pagina394.com/librario/internal/service"
+	"go.pagina394.com/librario/internal/source/extractors/goodreads"
 	"go.pagina394.com/librario/internal/source/extractors/googlebooks"
 	"go.pagina394.com/librario/internal/source/extractors/hardcover"
 	"go.pagina394.com/librario/internal/source/extractors/isbndb"
@@ -144,17 +145,18 @@ func (c *startCommand) Action(_ []string) error {
 	defer imgdiet.Stop() //nolint:wsl_v5 // come on, they should be together
 
 	var (
-		httpClient           = xhttp.NewClient("")
+		httpClient           = xhttp.NewClient("", "")
 		coverFetcher         = cover.NewRemoteFetcher(logger, httpClient)
 		storageProvider      = local.NewProvider(logger, cfg.Storage.Path)
 		hardcoverExtractor   = newHardcoverExtractor(logger, cfg.Secrets.HardcoverKey)
 		isbndbExtractor      = newISBNDBExtractor(logger, cfg.Secrets.ISBNDBKey)
 		googleBooksExtractor = newGoogleBooksExtractor(logger, cfg.Secrets.GoogleBooksKey)
+		goodreadsExtractor   = newGoodreadsExtractor(logger)
 		merger               = fusion.NewMerger(logger, coverFetcher, storageProvider, cfg.Service.BaseURL)
 	)
 
 	var (
-		bookService   = service.NewBook(logger, db, merger, googleBooksExtractor, hardcoverExtractor, isbndbExtractor)
+		bookService   = service.NewBook(logger, db, merger, googleBooksExtractor, hardcoverExtractor, isbndbExtractor, goodreadsExtractor)
 		healthService = service.NewHealthService(logger, db)
 		services      = &server.Services{
 			Book:   bookService,
@@ -209,7 +211,7 @@ func (c *startCommand) Action(_ []string) error {
 // newISBNDBExtractor returns a new isbndb.Extractor instance.
 func newISBNDBExtractor(logger *slog.Logger, key string) *isbndb.Extractor {
 	var (
-		httpClient = xhttp.NewClient(key)
+		httpClient = xhttp.NewClient(key, "")
 		client     = isbndb.NewClient(httpClient, isbndb.ProBaseURL)
 		extractor  = isbndb.NewExtractor(logger, client)
 	)
@@ -220,7 +222,7 @@ func newISBNDBExtractor(logger *slog.Logger, key string) *isbndb.Extractor {
 // newGoogleBooksExtractor returns a new googlebooks.Extractor instance.
 func newGoogleBooksExtractor(logger *slog.Logger, key string) *googlebooks.Extractor {
 	var (
-		httpClient = xhttp.NewClient("")
+		httpClient = xhttp.NewClient("", "")
 		client     = googlebooks.NewClient(httpClient, key)
 		extractor  = googlebooks.NewExtractor(logger, client)
 	)
@@ -231,9 +233,22 @@ func newGoogleBooksExtractor(logger *slog.Logger, key string) *googlebooks.Extra
 // newHardcoverExtractor returns a new hardcover.Extractor instance.
 func newHardcoverExtractor(logger *slog.Logger, key string) *hardcover.Extractor {
 	var (
-		httpClient = xhttp.NewClient(key)
+		httpClient = xhttp.NewClient(key, "")
 		client     = hardcover.NewClient(httpClient)
 		extractor  = hardcover.NewExtractor(logger, client)
+	)
+
+	return extractor
+}
+
+// newGoodreadsExtractor returns a new goodreads.Extractor instance.
+func newGoodreadsExtractor(logger *slog.Logger) *goodreads.Extractor {
+	const userAgent string = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.10 Safari/605.1.1"
+
+	var (
+		httpClient = xhttp.NewClientForScraper(userAgent)
+		client     = goodreads.NewClient(httpClient)
+		extractor  = goodreads.NewExtractor(logger, client)
 	)
 
 	return extractor

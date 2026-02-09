@@ -21,6 +21,7 @@ const (
 // Common link names.
 const (
 	LinkNameAnnasArchive string = "Anna's Archive"
+	LinkNameGoodreads    string = "Goodreads"
 	LinkNameHardcover    string = "Hardcover"
 )
 

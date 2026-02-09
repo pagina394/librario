@@ -12,6 +12,7 @@ import (
 const (
 	hardcoverURLPrefix    string = "https://hardcover.app/"
 	annasArchiveURLPrefix string = "https://annas-archive.org/"
+	goodreadsURLPrefix    string = "https://www.goodreads.com/"
 )
 
 // HardcoverURL returns the Hardcover.app URL for a book.
@@ -54,4 +55,14 @@ func AnnasArchiveURL(identifier Identifiers, publisher, author, title, lang stri
 	uri.RawQuery = query.Encode()
 
 	return uri.String(), nil
+}
+
+// GoodreadsURL returns the Goodreads URL for a book given its slug.
+func GoodreadsURL(slug string) (string, error) {
+	uri, err := url.JoinPath(goodreadsURLPrefix, "book", "show", slug)
+	if err != nil {
+		return "", fmt.Errorf("%w", err)
+	}
+
+	return uri, nil
 }

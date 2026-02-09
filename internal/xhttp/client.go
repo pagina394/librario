@@ -6,24 +6,74 @@ package xhttp
 
 import (
 	"net/http"
+	"net/url"
+	"os"
 
 	"github.com/hashicorp/go-retryablehttp"
 	"go.cipher.host/x/xnet/xhttp"
 	"go.pagina394.com/librario/internal/meta"
 )
 
+// proxyEnvKey is the environment variable name for the proxy URL, used for
+// scraping websites.
+const proxyEnvKey = "LIBRARIO_PROXY"
+
 // NewClient returns a retryable HTTP client with safe defaults and an
 // Authorization header.
-func NewClient(key string) *http.Client {
+func NewClient(key, userAgent string) *http.Client {
 	var (
 		client      = xhttp.NewIntermediateClient(0)
 		retryClient = retryablehttp.NewClient()
 	)
 
+	if userAgent == "" {
+		userAgent = meta.UserAgent()
+	}
+
 	client.Transport = &AuthorizedTransport{
 		Key:       key,
-		UserAgent: meta.UserAgent(),
+		UserAgent: userAgent,
 		Transport: xhttp.NewTransport(nil),
+	}
+
+	retryClient.HTTPClient = client
+	retryClient.Logger = nil
+
+	return retryClient.StandardClient()
+}
+
+// NewClientForScraper returns a retryable HTTP client with safe defaults and a
+// proxy configured from the LIBRARIO_PROXY environment variable for scraping.
+func NewClientForScraper(userAgent string) *http.Client {
+	var (
+		client      = xhttp.NewIntermediateClient(0)
+		retryClient = retryablehttp.NewClient()
+	)
+
+	client.CheckRedirect = func(_ *http.Request, via []*http.Request) error {
+		if len(via) > 2 {
+			return http.ErrUseLastResponse
+		}
+
+		return nil
+	}
+
+	if userAgent == "" {
+		userAgent = meta.UserAgent()
+	}
+
+	transport := xhttp.NewTransport(nil)
+
+	if proxyURL := os.Getenv(proxyEnvKey); proxyURL != "" {
+		proxy, err := url.Parse(proxyURL)
+		if err == nil {
+			transport.Proxy = http.ProxyURL(proxy)
+		}
+	}
+
+	client.Transport = &AuthorizedTransport{
+		UserAgent: userAgent,
+		Transport: transport,
 	}
 
 	retryClient.HTTPClient = client
