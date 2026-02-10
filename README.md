@@ -88,7 +88,7 @@ Please see the individual files for details and [the LICENSES
 directory](LICENSES/) for a full list of licenses used in this
 repository.
 
-[^1]: Currently ISBNDB, Google Books, and Hardcover.
+[^1]: Currently ISBNDB, Google Books, Hardcover, and Goodreads.
 
 [^2]: The demo is running on a single VPS and is likely to break at
     random times, so, obviously, don't rely on it.
