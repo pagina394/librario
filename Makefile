@@ -25,13 +25,30 @@ SCDOC     ?= scdoc
 SQUAWK    ?= squawk
 SQLFLUFF  ?= sqlfluff
 
+CGO_ENABLED   := 1
+CGO_CFLAGS    := -O3 \
+				 -fstack-protector-strong \
+				 -fPIE \
+				 -D_FORTIFY_SOURCE=2
+ifeq ($(shell uname -s),Linux)
+    CGO_LDFLAGS := -Wl,-z,relro \
+                   -Wl,-z,now \
+                   -Wl,-z,noexecstack
+else ifeq ($(shell uname -s),Darwin)
+    CGO_LDFLAGS := -Wl,-bind_at_load \
+                   -Wl,-dead_strip
+endif
 GOBUILD_FLAGS := -trimpath \
 				 -buildmode=pie \
 				 -mod=readonly \
 				 -modcacherw
-LDFLAGS       := -s -w
+LDFLAGS       := -s -w -linkmode=external
 GOBUILD_OUT   := -o $(OUTDIR)/$(PKGBIN)
 GOBUILD_OPTS  := $(GOBUILD_FLAGS) -ldflags '$(LDFLAGS)' $(GOBUILD_OUT)
+
+export CGO_ENABLED
+export CGO_CFLAGS
+export CGO_LDFLAGS
 
 all: build build/doc
 
@@ -51,9 +68,6 @@ generate/graphql: # Generates the GraphQL client code for the Hardcover extracto
 
 build: # Builds an application binary.
 	$(GO) build $(GOBUILD_OPTS) $(PKGDIR)
-
-build/linux: # Builds an application binary for Linux.
-	GOOS='linux' GOARCH='amd64' $(GO) build $(GOBUILD_OPTS) $(PKGDIR)
 
 build/doc: # Builds the manpages.
 	$(SCDOC) <$(DOCDIR)/$(PKGNAME).1.scd >$(OUTDIR)/$(PKGNAME).1
@@ -141,6 +155,6 @@ clean: # Cleans cache files from tests and deletes any build output.
 	$(RM) -rf $(OUTDIR) cover.out
 
 .PHONY: all pre-commit commit generate/sql generate/graphql build \
-	build/linux build/doc install uninstall development tidy fmt lint \
-	lint/go lint/sql lint/licenses test test/unit test/unit/coverage \
+	build/doc install uninstall development tidy fmt lint lint/go \
+	lint/sql lint/licenses test test/unit test/unit/coverage \
 	test/integration test/security licenses clean
