@@ -16,7 +16,7 @@ on a production server.
   distribution with `systemd` should work.
 - NGINX, Caddy, or another reverse proxy.
 - PostgreSQL 18 or later.
-- Go 1.25 or later, `make`, and `scdoc`.
+- Go 1.26 or later, `make`, and `scdoc`.
 - Root access or sudo privileges.
 
 While not required, `apparmor` is recommended for extra security.

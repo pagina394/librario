@@ -28,7 +28,7 @@ contribution guidelines and our code of conduct.
 
 ### Prerequisites
 
-- Go 1.25 or above
+- Go 1.26 or above
 - make
 - scdoc
 - PostgreSQL 18 or later

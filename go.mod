@@ -4,7 +4,7 @@
 
 module go.pagina394.com/librario
 
-go 1.25
+go 1.26
 
 require (
 	git.sr.ht/~jamesponddotco/acopw-go v1.1.0

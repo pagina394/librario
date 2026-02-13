@@ -40,7 +40,7 @@ curl \
 
 First install the dependencies:
 
-- Go 1.25 or above.
+- Go 1.26 or above.
 - make.
 - [scdoc](https://git.sr.ht/~sircmpwn/scdoc).
 
