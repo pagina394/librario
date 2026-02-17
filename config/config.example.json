@@ -29,5 +29,25 @@
   },
   "storage": {
     "path": "/srv/librario/data"
+  },
+  "sources": {
+    "hardcover": {
+      "enabled": true,
+      "priority": 1
+    },
+    "isbndb": {
+      "enabled": true,
+      "priority": 2,
+      "baseURL": "https://api.pro.isbndb.com"
+    },
+    "googlebooks": {
+      "enabled": true,
+      "priority": 3
+    },
+    "goodreads": {
+      "enabled": true,
+      "priority": 4,
+      "proxy": "https://proxy.example.com:7777"
+    }
   }
 }

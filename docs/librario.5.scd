@@ -13,12 +13,13 @@ The default configuration file location is _/etc/librario/config.json_.
 
 # FILE FORMAT
 
-The configuration file is a JSON document with four main sections:
+The configuration file is a JSON document with five main sections:
 
 - *service*: General service configuration.
 - *server*: HTTP server settings.
 - *database*: PostgreSQL database configuration.
 - *storage*: File storage configuration.
+- *sources*: Book metadata source configuration.
 
 # SECTIONS
 
@@ -159,6 +160,64 @@ The following fields are available:
 
 The service validates the storage path is readable and writable on startup.
 
+## SOURCES SECTION
+
+The sources section configures the external book metadata sources. Each
+source can be enabled or disabled individually and assigned a merge priority
+where lower numbers take precedence.
+
+All sources are initialized with their defaults even if omitted from the
+configuration file.
+
+```
+{
+  "sources": {
+    "hardcover": {
+      "enabled": true,
+      "priority": 1
+    },
+    "isbndb": {
+      "enabled": true,
+      "priority": 2,
+      "baseURL": "https://api2.isbndb.com"
+    },
+    "googlebooks": {
+      "enabled": true,
+      "priority": 3
+    },
+    "goodreads": {
+      "enabled": true,
+      "priority": 4,
+      "proxy": "https://proxy.example.com:7777"
+    }
+  }
+}
+```
+
+All sources accept the following fields:
+
+*enabled*
+	Whether the source is active. Optional. Defaults to _true_.
+
+*priority*
+	Merge priority where lower numbers take precedence. Optional. Default
+	priorities are: Hardcover (_1_), ISBNDB (_2_), Google Books (_3_),
+	Goodreads (_4_).
+
+ISBNDB accepts an additional field:
+
+*baseURL*
+	Base URL for the ISBNDB API. Optional. Defaults to
+	_https://api2.isbndb.com_.
+
+Goodreads accepts an additional field and does not require an API key:
+
+*proxy*
+	Proxy URL for Goodreads requests. Optional.
+
+Hardcover, ISBNDB, and Google Books require API keys when enabled, managed
+using _systemd-creds_.
+
 # SECURITY
 
 ## TLS configuration
@@ -185,7 +244,9 @@ systemd-creds encrypt --name=librario-database-password \
 
 ## API keys
 
-The service requires API keys for accessing external book metadata sources:
+The service uses API keys for accessing external book metadata sources. Each
+key is only required if the corresponding source is enabled in the sources
+configuration.
 
 *Service key*
 	Internal API key for protecting sensitive routes. If not provided, the
@@ -193,13 +254,16 @@ The service requires API keys for accessing external book metadata sources:
 	and start with _librario\__ prefix.
 
 *Hardcover API key*
-	API key for accessing the Hardcover.app API. Required.
+	API key for accessing the Hardcover.app API. Required if the Hardcover
+	source is enabled.
 
 *ISBNDB API key*
-	API key for accessing the ISBNDB API. Required.
+	API key for accessing the ISBNDB API. Required if the ISBNDB source is
+	enabled.
 
 *Google Books API key*
-	API key for accessing the Google Books API. Required.
+	API key for accessing the Google Books API. Required if the Google Books
+	source is enabled.
 
 All API keys are managed using _systemd-creds_:
 
@@ -277,6 +341,25 @@ Complete configuration with all options:
   },
   "storage": {
     "path": "/srv/librario/data"
+  },
+  "sources": {
+    "hardcover": {
+      "enabled": true,
+      "priority": 1
+    },
+    "isbndb": {
+      "enabled": true,
+      "priority": 2,
+      "baseURL": "https://api2.isbndb.com"
+    },
+    "googlebooks": {
+      "enabled": true,
+      "priority": 3
+    },
+    "goodreads": {
+      "enabled": true,
+      "priority": 4
+    }
   }
 }
 ```

@@ -19,6 +19,7 @@ The service expects a JSON file with the following main sections:
 - `server`: HTTP server settings.
 - `database`: PostgreSQL database configuration.
 - `storage`: File storage configuration.
+- `sources`: Book metadata source configuration.
 
 ### Service
 
@@ -135,6 +136,79 @@ The storage section configures the file storage location:
 The storage path must be readable and writable by the service, and is
 only used to store book cover images right now.
 
+## Sources
+
+The sources section configures the external book metadata sources. Each
+source can be enabled or disabled individually, and assigned a merge
+priority where lower numbers take precedence.
+
+All sources are initialized with their defaults even if omitted from
+the configuration file.
+
+```json
+{
+  "sources": {
+    "hardcover": {
+      "enabled": true,
+      "priority": 1
+    },
+    "isbndb": {
+      "enabled": true,
+      "priority": 2,
+      "baseURL": "https://api2.isbndb.com"
+    },
+    "googlebooks": {
+      "enabled": true,
+      "priority": 3
+    },
+    "goodreads": {
+      "enabled": true,
+      "priority": 4,
+      "proxy": "https://proxy.example.com:7777"
+    }
+  }
+}
+```
+
+### Hardcover
+
+| Field | Description | Default | Required |
+|-------|-------------|---------|----------|
+| `enabled` | Whether the source is active | `true` | No |
+| `priority` | Merge priority (lower = higher priority) | `1` | No |
+
+The API key is managed via `systemd-creds`. See [API Keys](#api-keys).
+
+### ISBNDB
+
+| Field | Description | Default | Required |
+|-------|-------------|---------|----------|
+| `enabled` | Whether the source is active | `true` | No |
+| `priority` | Merge priority (lower = higher priority) | `2` | No |
+| `baseURL` | Base URL for the ISBNDB API | `https://api2.isbndb.com` | No |
+
+The API key is managed via `systemd-creds`. See [API Keys](#api-keys).
+
+### Google Books
+
+| Field | Description | Default | Required |
+|-------|-------------|---------|----------|
+| `enabled` | Whether the source is active | `true` | No |
+| `priority` | Merge priority (lower = higher priority) | `3` | No |
+
+The API key is managed via `systemd-creds`. See [API Keys](#api-keys).
+
+### Goodreads
+
+Goodreads does not require an API key. It uses a proxy for making
+requests instead.
+
+| Field | Description | Default | Required |
+|-------|-------------|---------|----------|
+| `enabled` | Whether the source is active | `true` | No |
+| `priority` | Merge priority (lower = higher priority) | `4` | No |
+| `proxy` | Proxy URL for Goodreads requests | - | No |
+
 ## Security
 
 ### TLS Configuration
@@ -196,8 +270,10 @@ LoadCredentialEncrypted=librario-database-password:/etc/librario/credentials/dat
 
 ### API Keys
 
-The service uses multiple API keys for accessing external book metadata
-sources. All keys are managed using `systemd-creds`.
+The service uses API keys for accessing external book metadata sources.
+Each key is only required if the corresponding source is enabled in the
+[Sources](#sources) configuration. All keys are managed using
+`systemd-creds`.
 
 #### Service Key
 
