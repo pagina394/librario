@@ -36,9 +36,9 @@ const (
 	// configuration is missing.
 	ErrConfigMissingStorage cmdkit.Error = "missing storage configuration"
 
-	// ErrConfigMissingSecrets is the error returned when the secrets
+	// ErrConfigMissingSources is the error returned when the sources
 	// configuration is missing.
-	ErrConfigMissingSecrets cmdkit.Error = "missing service secrets"
+	ErrConfigMissingSources cmdkit.Error = "missing sources configuration"
 )
 
 // DefaultConfigLocation is the default location for the configuration file.
@@ -58,8 +58,8 @@ type Config struct {
 	// Storage is the storage configuration.
 	Storage *Storage `json:"storage"`
 
-	// Secrets are the secrets for the service.
-	Secrets *Secrets
+	// Sources is the source configuration.
+	Sources *Source `json:"sources"`
 }
 
 // Load loads the configuration from the given path.
@@ -74,7 +74,12 @@ func Load(path string) (*Config, error) {
 		Server:   &Server{},
 		Database: &Database{},
 		Storage:  &Storage{},
-		Secrets:  &Secrets{},
+		Sources: &Source{
+			Hardcover:   &Hardcover{},
+			ISBNDB:      &ISBNDB{},
+			GoogleBooks: &GoogleBooks{},
+			Goodreads:   &Goodreads{},
+		},
 	}
 
 	cfg.setDefaults()
@@ -128,11 +133,11 @@ func (c *Config) validate() error {
 		return fmt.Errorf("%w", err)
 	}
 
-	if c.Secrets == nil {
-		return ErrConfigMissingSecrets
+	if c.Sources == nil {
+		return ErrConfigMissingSources
 	}
 
-	if err := c.Secrets.validate(); err != nil {
+	if err := c.Sources.validate(); err != nil {
 		return fmt.Errorf("%w", err)
 	}
 
@@ -146,15 +151,17 @@ func (c *Config) setSecrets() error {
 		return fmt.Errorf("%w", err)
 	}
 
+	c.Service.setSecrets(store)
+
 	if err = c.Server.setSecrets(store); err != nil {
 		return fmt.Errorf("%w", err)
 	}
 
-	if err = c.Secrets.setSecrets(store); err != nil {
+	if err = c.Database.setSecrets(store); err != nil {
 		return fmt.Errorf("%w", err)
 	}
 
-	if err = c.Database.setSecrets(store); err != nil {
+	if err = c.Sources.setSecrets(store); err != nil {
 		return fmt.Errorf("%w", err)
 	}
 
@@ -167,4 +174,5 @@ func (c *Config) setDefaults() {
 	c.Server.setDefaults()
 	c.Database.setDefaults()
 	c.Storage.setDefaults()
+	c.Sources.setDefaults()
 }

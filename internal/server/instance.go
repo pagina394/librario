@@ -56,7 +56,7 @@ func NewInstance(logger *slog.Logger, cfg *config.Config, db *database.DB, servi
 
 	middlewares := []func(http.Handler) http.Handler{
 		func(h http.Handler) http.Handler { return xmiddleware.PanicRecovery(logger, h) },
-		func(h http.Handler) http.Handler { return middleware.Authorization(logger, h, cfg.Secrets.ServiceKey) },
+		func(h http.Handler) http.Handler { return middleware.Authorization(logger, h, cfg.Service.ServiceKey) },
 		xmiddleware.UserAgent,
 	}
 
@@ -98,8 +98,8 @@ func (i *Instance) Start() error {
 		cache string
 	)
 
-	if i.cfg.Secrets.IsServiceKeyGenerated() {
-		key = i.cfg.Secrets.ServiceKey
+	if i.cfg.Service.IsServiceKeyGenerated() {
+		key = i.cfg.Service.ServiceKey
 	} else {
 		key = "REDACTED"
 	}
