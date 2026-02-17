@@ -43,8 +43,9 @@ func NewClient(key, userAgent string) *http.Client {
 }
 
 // NewClientForScraper returns a retryable HTTP client with safe defaults and a
-// proxy configured from the LIBRARIO_PROXY environment variable for scraping.
-func NewClientForScraper(userAgent string) *http.Client {
+// proxy configured from either the proxy argument or the LIBRARIO_PROXY
+// environment variable for scraping.
+func NewClientForScraper(userAgent, proxy string) *http.Client {
 	var (
 		client      = xhttp.NewIntermediateClient(0)
 		retryClient = retryablehttp.NewClient()
@@ -64,7 +65,14 @@ func NewClientForScraper(userAgent string) *http.Client {
 
 	transport := xhttp.NewTransport(nil)
 
-	if proxyURL := os.Getenv(proxyEnvKey); proxyURL != "" {
+	if proxy != "" {
+		proxyURL, err := url.Parse(proxy)
+		if err == nil {
+			transport.Proxy = http.ProxyURL(proxyURL)
+		}
+	}
+
+	if proxyURL := os.Getenv(proxyEnvKey); proxy == "" && proxyURL != "" {
 		proxy, err := url.Parse(proxyURL)
 		if err == nil {
 			transport.Proxy = http.ProxyURL(proxy)

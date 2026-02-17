@@ -57,7 +57,7 @@ func TestExtractor_GetBook_InvalidISBN(t *testing.T) {
 
 	extractor := goodreads.NewExtractor(
 		slog.New(slog.DiscardHandler),
-		goodreads.NewClient(xhttp.NewClientForScraper("")),
+		goodreads.NewClient(xhttp.NewClientForScraper("", "")),
 	)
 
 	tests := []struct {
@@ -291,7 +291,7 @@ func newTestExtractor(t *testing.T) *goodreads.Extractor {
 	t.Helper()
 
 	var (
-		httpClient = xhttp.NewClientForScraper(testUserAgent)
+		httpClient = xhttp.NewClientForScraper(testUserAgent, "")
 		client     = goodreads.NewClient(httpClient)
 		logger     = slog.New(slog.DiscardHandler)
 		extractor  = goodreads.NewExtractor(logger, client)
