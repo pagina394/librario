@@ -26,18 +26,6 @@ SQUAWK    ?= squawk
 SQLFLUFF  ?= sqlfluff
 
 CGO_ENABLED   := 1
-CGO_CFLAGS    := -O3 \
-				 -fstack-protector-strong \
-				 -fPIE \
-				 -D_FORTIFY_SOURCE=2
-ifeq ($(shell uname -s),Linux)
-    CGO_LDFLAGS := -Wl,-z,relro \
-                   -Wl,-z,now \
-                   -Wl,-z,noexecstack
-else ifeq ($(shell uname -s),Darwin)
-    CGO_LDFLAGS := -Wl,-bind_at_load \
-                   -Wl,-dead_strip
-endif
 GOBUILD_FLAGS := -trimpath \
 				 -buildmode=pie \
 				 -mod=readonly \
@@ -47,8 +35,6 @@ GOBUILD_OUT   := -o $(OUTDIR)/$(PKGBIN)
 GOBUILD_OPTS  := $(GOBUILD_FLAGS) -ldflags '$(LDFLAGS)' $(GOBUILD_OUT)
 
 export CGO_ENABLED
-export CGO_CFLAGS
-export CGO_LDFLAGS
 
 all: build build/doc
 
