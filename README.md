@@ -18,8 +18,14 @@ You can think of it as a data source, or a knowledgeable companion that
 can provide comprehensive book information for online booksellers,
 libraries, book-related startups, bookworms, and more.
 
-> The API is unstable, doesn't have a tagged release yet, and may change
-> at any time. Use at your own risk.
+Join the IRC channel at [#librario on
+irc.libera.chat](irc://irc.libera.chat/#librario) for end-user support
+and development questions.
+
+> The API is unstable and doesn't have a tagged release yet. [We're
+> currently rewriting the
+> database](https://todo.sr.ht/~pagina394/librario/14), which will lead
+> to significant changes to the API. Use at your own risk.
 
 ## Demo
 
@@ -76,6 +82,7 @@ The following resources are available:
 - [Patches and development related questions](https://lists.sr.ht/~pagina394/librario-devel).
 - [Instructions on how to prepare patches](https://git-send-email.io/).
 - [Feature requests and bug reports](https://todo.sr.ht/~pagina394/librario).
+- [IRC channel](irc://irc.libera.chat/#librario)
 
 ---
 
