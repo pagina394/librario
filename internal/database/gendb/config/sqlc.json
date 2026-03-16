@@ -9,7 +9,7 @@
   "sql": [
     {
       "engine": "postgresql",
-      "schema": "../../migrations",
+      "schema": "../../../../schema.sql",
       "queries": "query.sql",
       "database": {
         "managed": true

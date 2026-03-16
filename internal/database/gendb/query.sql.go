@@ -13,57 +13,82 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addBookContributorsBatch = `-- name: AddBookContributorsBatch :exec
+const addBookCollectionBatch = `-- name: AddBookCollectionBatch :exec
 
-INSERT INTO book_contributors (book_id, contributor_id, role, display_order)
+INSERT INTO book_collection (book_id, collection_id, collection_index)
 SELECT
     $1::uuid,
     unnest($2::uuid[]),
-    unnest($3::text[]),
-    unnest($4::bigint[])
-ON CONFLICT (book_id, contributor_id, role)
-DO UPDATE SET display_order = excluded.display_order
+    unnest($3::double precision[])
+ON CONFLICT (book_id, collection_id)
+DO UPDATE SET collection_index = excluded.collection_index
 `
 
-type AddBookContributorsBatchParams struct {
-	Column1 pgtype.UUID   `json:"column1"`
-	Column2 []pgtype.UUID `json:"column2"`
-	Column3 []string      `json:"column3"`
-	Column4 []int64       `json:"column4"`
+type AddBookCollectionBatchParams struct {
+	BookID          pgtype.UUID   `json:"bookId"`
+	CollectionID    []pgtype.UUID `json:"collectionId"`
+	CollectionIndex []float64     `json:"collectionIndex"`
 }
 
 // ============================================================================
-// Book Contributor Queries
+// Book Collection Queries
 // ============================================================================
+func (q *Queries) AddBookCollectionBatch(ctx context.Context, arg AddBookCollectionBatchParams) error {
+	_, err := q.db.Exec(ctx, addBookCollectionBatch, arg.BookID, arg.CollectionID, arg.CollectionIndex)
+	return err
+}
+
+const addBookContributorsBatch = `-- name: AddBookContributorsBatch :exec
+
+INSERT INTO book_contributor (edition_id, contributor_id, contributor_role, order_index)
+SELECT
+    $1::uuid,
+    unnest($2::uuid[]),
+    unnest($3::contributor_role[]),
+    unnest($4::bigint[])
+ON CONFLICT (edition_id, contributor_id, contributor_role)
+DO UPDATE SET order_index = excluded.order_index
+`
+
+type AddBookContributorsBatchParams struct {
+	EditionID       pgtype.UUID       `json:"editionId"`
+	ContributorID   []pgtype.UUID     `json:"contributorId"`
+	ContributorRole []ContributorRole `json:"contributorRole"`
+	OrderIndex      []int64           `json:"orderIndex"`
+}
+
+// -- ============================================================================
+// -- Book Contributor Queries
+// -- ============================================================================
 func (q *Queries) AddBookContributorsBatch(ctx context.Context, arg AddBookContributorsBatchParams) error {
 	_, err := q.db.Exec(ctx, addBookContributorsBatch,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
+		arg.EditionID,
+		arg.ContributorID,
+		arg.ContributorRole,
+		arg.OrderIndex,
 	)
 	return err
 }
 
 const addBookLinksBatch = `-- name: AddBookLinksBatch :exec
 
-INSERT INTO book_links (book_id, name, url, display_order)
+INSERT INTO book_link (book_id, edition_id, title, url)
 SELECT
     $1::uuid,
-    unnest($2::text[]),
+    $2::uuid,
     unnest($3::text[]),
-    unnest($4::bigint[])
+    unnest($4::text[])
 ON CONFLICT (book_id, url) DO UPDATE
     SET
-        name = excluded.name,
-        display_order = excluded.display_order
+        title = excluded.title,
+        edition_id = excluded.edition_id
 `
 
 type AddBookLinksBatchParams struct {
-	Column1 pgtype.UUID `json:"column1"`
-	Column2 []string    `json:"column2"`
-	Column3 []string    `json:"column3"`
-	Column4 []int64     `json:"column4"`
+	BookID    pgtype.UUID `json:"bookId"`
+	EditionID pgtype.UUID `json:"editionId"`
+	Title     []string    `json:"title"`
+	Url       []string    `json:"url"`
 }
 
 // ============================================================================
@@ -71,42 +96,17 @@ type AddBookLinksBatchParams struct {
 // ============================================================================
 func (q *Queries) AddBookLinksBatch(ctx context.Context, arg AddBookLinksBatchParams) error {
 	_, err := q.db.Exec(ctx, addBookLinksBatch,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
+		arg.BookID,
+		arg.EditionID,
+		arg.Title,
+		arg.Url,
 	)
-	return err
-}
-
-const addBookSeriesBatch = `-- name: AddBookSeriesBatch :exec
-
-INSERT INTO book_series (book_id, series_id, position)
-SELECT
-    $1::uuid,
-    unnest($2::uuid[]),
-    unnest($3::double precision[])
-ON CONFLICT (book_id, series_id)
-DO UPDATE SET position = excluded.position
-`
-
-type AddBookSeriesBatchParams struct {
-	Column1 pgtype.UUID   `json:"column1"`
-	Column2 []pgtype.UUID `json:"column2"`
-	Column3 []float64     `json:"column3"`
-}
-
-// ============================================================================
-// Book Series Queries
-// ============================================================================
-func (q *Queries) AddBookSeriesBatch(ctx context.Context, arg AddBookSeriesBatchParams) error {
-	_, err := q.db.Exec(ctx, addBookSeriesBatch, arg.Column1, arg.Column2, arg.Column3)
 	return err
 }
 
 const addBookSubjectsBatch = `-- name: AddBookSubjectsBatch :exec
 
-INSERT INTO book_subjects (book_id, subject_category_id)
+INSERT INTO book_subject (book_id, subject_id)
 SELECT
     $1::uuid,
     unnest($2::uuid[])
@@ -114,42 +114,42 @@ ON CONFLICT DO NOTHING
 `
 
 type AddBookSubjectsBatchParams struct {
-	Column1 pgtype.UUID   `json:"column1"`
-	Column2 []pgtype.UUID `json:"column2"`
+	BookID    pgtype.UUID   `json:"bookId"`
+	SubjectID []pgtype.UUID `json:"subjectId"`
 }
 
 // ============================================================================
 // Book Subject Queries
 // ============================================================================
 func (q *Queries) AddBookSubjectsBatch(ctx context.Context, arg AddBookSubjectsBatchParams) error {
-	_, err := q.db.Exec(ctx, addBookSubjectsBatch, arg.Column1, arg.Column2)
+	_, err := q.db.Exec(ctx, addBookSubjectsBatch, arg.BookID, arg.SubjectID)
 	return err
 }
 
 const addVendorPricesBatch = `-- name: AddVendorPricesBatch :exec
 
-INSERT INTO vendor_prices (
-    book_id, vendor_name, price_cents,
-    condition, url, last_checked, is_current
+INSERT INTO vendor_price (
+    book_id, vendor_id, sample_date,
+    condition, url, price, currency
 )
 SELECT
     $1::uuid,
-    unnest($2::text[]),
-    unnest($3::bigint[]),
-    unnest($4::text[]),
+    unnest($2::uuid[]),
+    unnest($3::timestamptz[]),
+    unnest($4::product_condition[]),
     unnest($5::text[]),
-    unnest($6::timestamptz[]),
-    unnest($7::boolean[])
+    unnest($6::bigint[]),
+    unnest($7::text[])
 `
 
 type AddVendorPricesBatchParams struct {
-	Column1 pgtype.UUID `json:"column1"`
-	Column2 []string    `json:"column2"`
-	Column3 []int64     `json:"column3"`
-	Column4 []string    `json:"column4"`
-	Column5 []string    `json:"column5"`
-	Column6 []time.Time `json:"column6"`
-	Column7 []bool      `json:"column7"`
+	BookID     pgtype.UUID        `json:"bookId"`
+	VendorID   []pgtype.UUID      `json:"vendorId"`
+	SampleDate []time.Time        `json:"sampleDate"`
+	Condition  []ProductCondition `json:"condition"`
+	Url        []string           `json:"url"`
+	Price      []int64            `json:"price"`
+	Currency   []string           `json:"currency"`
 }
 
 // ============================================================================
@@ -157,166 +157,169 @@ type AddVendorPricesBatchParams struct {
 // ============================================================================
 func (q *Queries) AddVendorPricesBatch(ctx context.Context, arg AddVendorPricesBatchParams) error {
 	_, err := q.db.Exec(ctx, addVendorPricesBatch,
-		arg.Column1,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
-		arg.Column7,
+		arg.BookID,
+		arg.VendorID,
+		arg.SampleDate,
+		arg.Condition,
+		arg.Url,
+		arg.Price,
+		arg.Currency,
 	)
 	return err
 }
 
-const deleteBookLinks = `-- name: DeleteBookLinks :exec
-DELETE FROM book_links
+const createEdition = `-- name: CreateEdition :exec
+
+INSERT INTO edition (
+    id, book_id, publisher_id, title, subtitle,
+    publication_date, media_type, isbn, asin, oclc,
+    description_short, description_exerpt, description_full,
+    lang, is_translation, country,
+    msrp, msrp_currency,
+    is_mature, review_count, rating_count, rating_average
+) VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7, $8, $9, $10,
+    $11, $12, $13,
+    $14, $15, $16,
+    $17, $18,
+    $19, $20, $21, $22
+)
+`
+
+type CreateEditionParams struct {
+	ID                 pgtype.UUID        `json:"id"`
+	BookID             pgtype.UUID        `json:"bookId"`
+	PublisherID        pgtype.UUID        `json:"publisherId"`
+	Title              string             `json:"title"`
+	Subtitle           pgtype.Text        `json:"subtitle"`
+	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
+	MediaType          NullMediaType      `json:"mediaType"`
+	Isbn               pgtype.Text        `json:"isbn"`
+	Asin               pgtype.Text        `json:"asin"`
+	Oclc               pgtype.Int8        `json:"oclc"`
+	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
+	DescriptionExcerpt pgtype.Text        `json:"descriptionExcerpt"`
+	DescriptionFull    pgtype.Text        `json:"descriptionFull"`
+	Lang               pgtype.Text        `json:"lang"`
+	IsTranslation      pgtype.Bool        `json:"isTranslation"`
+	Country            pgtype.Text        `json:"country"`
+	Msrp               pgtype.Int8        `json:"msrp"`
+	MsrpCurrency       pgtype.Text        `json:"msrpCurrency"`
+	IsMature           pgtype.Bool        `json:"isMature"`
+	ReviewCount        pgtype.Int8        `json:"reviewCount"`
+	RatingCount        pgtype.Int8        `json:"ratingCount"`
+	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
+}
+
+// ============================================================================
+// Edition Queries
+// ============================================================================
+func (q *Queries) CreateEdition(ctx context.Context, arg CreateEditionParams) error {
+	_, err := q.db.Exec(ctx, createEdition,
+		arg.ID,
+		arg.BookID,
+		arg.PublisherID,
+		arg.Title,
+		arg.Subtitle,
+		arg.PublicationDate,
+		arg.MediaType,
+		arg.Isbn,
+		arg.Asin,
+		arg.Oclc,
+		arg.DescriptionShort,
+		arg.DescriptionExcerpt,
+		arg.DescriptionFull,
+		arg.Lang,
+		arg.IsTranslation,
+		arg.Country,
+		arg.Msrp,
+		arg.MsrpCurrency,
+		arg.IsMature,
+		arg.ReviewCount,
+		arg.RatingCount,
+		arg.RatingAverage,
+	)
+	return err
+}
+
+const deleteBookLinksByBook = `-- name: DeleteBookLinksByBook :exec
+DELETE FROM book_link
 WHERE book_id = $1
 `
 
-func (q *Queries) DeleteBookLinks(ctx context.Context, bookID pgtype.UUID) error {
-	_, err := q.db.Exec(ctx, deleteBookLinks, bookID)
+func (q *Queries) DeleteBookLinksByBook(ctx context.Context, bookID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteBookLinksByBook, bookID)
 	return err
 }
 
-const getBookByISBN10 = `-- name: GetBookByISBN10 :one
-SELECT
-    id,
-    isbn13,
-    isbn10,
-    title,
-    subtitle,
-    publisher_id,
-    publication_date,
-    edition,
-    format,
-    print_type,
-    pages,
-    language,
-    maturity_rating,
-    cover_url,
-    description_short,
-    description_full,
-    description_excerpt,
-    review_count,
-    rating,
-    ratings_count,
-    msrp_cents,
-    currency,
-    created_at,
-    updated_at
-FROM books
-WHERE isbn10 = $1
-LIMIT 1
+const deleteBookLinksById = `-- name: DeleteBookLinksById :exec
+DELETE FROM book_link
+WHERE id = $1
 `
 
-func (q *Queries) GetBookByISBN10(ctx context.Context, isbn10 pgtype.Text) (Book, error) {
-	row := q.db.QueryRow(ctx, getBookByISBN10, isbn10)
-	var i Book
-	err := row.Scan(
-		&i.ID,
-		&i.Isbn13,
-		&i.Isbn10,
-		&i.Title,
-		&i.Subtitle,
-		&i.PublisherID,
-		&i.PublicationDate,
-		&i.Edition,
-		&i.Format,
-		&i.PrintType,
-		&i.Pages,
-		&i.Language,
-		&i.MaturityRating,
-		&i.CoverUrl,
-		&i.DescriptionShort,
-		&i.DescriptionFull,
-		&i.DescriptionExcerpt,
-		&i.ReviewCount,
-		&i.Rating,
-		&i.RatingsCount,
-		&i.MsrpCents,
-		&i.Currency,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+func (q *Queries) DeleteBookLinksById(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteBookLinksById, id)
+	return err
 }
 
-const getBookByISBN13 = `-- name: GetBookByISBN13 :one
+const getBookCollection = `-- name: GetBookCollection :many
 SELECT
-    id,
-    isbn13,
-    isbn10,
-    title,
-    subtitle,
-    publisher_id,
-    publication_date,
-    edition,
-    format,
-    print_type,
-    pages,
-    language,
-    maturity_rating,
-    cover_url,
-    description_short,
-    description_full,
-    description_excerpt,
-    review_count,
-    rating,
-    ratings_count,
-    msrp_cents,
-    currency,
-    created_at,
-    updated_at
-FROM books
-WHERE isbn13 = $1
-LIMIT 1
+    c.id,
+    c.collection_name,
+    c.complete,
+    bc.collection_index
+FROM book_collection AS bc
+INNER JOIN collection AS c ON bc.collection_id = c.id
+WHERE bc.book_id = $1
+ORDER BY bc.collection_index NULLS LAST, c.collection_name
 `
 
-func (q *Queries) GetBookByISBN13(ctx context.Context, isbn13 pgtype.Text) (Book, error) {
-	row := q.db.QueryRow(ctx, getBookByISBN13, isbn13)
-	var i Book
-	err := row.Scan(
-		&i.ID,
-		&i.Isbn13,
-		&i.Isbn10,
-		&i.Title,
-		&i.Subtitle,
-		&i.PublisherID,
-		&i.PublicationDate,
-		&i.Edition,
-		&i.Format,
-		&i.PrintType,
-		&i.Pages,
-		&i.Language,
-		&i.MaturityRating,
-		&i.CoverUrl,
-		&i.DescriptionShort,
-		&i.DescriptionFull,
-		&i.DescriptionExcerpt,
-		&i.ReviewCount,
-		&i.Rating,
-		&i.RatingsCount,
-		&i.MsrpCents,
-		&i.Currency,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
+type GetBookCollectionRow struct {
+	ID              pgtype.UUID `json:"id"`
+	CollectionName  string      `json:"collectionName"`
+	Complete        bool        `json:"complete"`
+	CollectionIndex pgtype.Int8 `json:"collectionIndex"`
+}
+
+func (q *Queries) GetBookCollection(ctx context.Context, bookID pgtype.UUID) ([]GetBookCollectionRow, error) {
+	rows, err := q.db.Query(ctx, getBookCollection, bookID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetBookCollectionRow{}
+	for rows.Next() {
+		var i GetBookCollectionRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CollectionName,
+			&i.Complete,
+			&i.CollectionIndex,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getBookContentWarnings = `-- name: GetBookContentWarnings :many
 SELECT
-    sc.id,
-    sc.name
-FROM book_subjects AS bs
-INNER JOIN subject_categories AS sc ON bs.subject_category_id = sc.id
-WHERE bs.book_id = $1 AND sc.category_type = 'content_warning'
-ORDER BY sc.name
+    s.id,
+    s.subject_name
+FROM book_subject AS bs
+INNER JOIN subject AS s ON bs.subject_id = s.id
+WHERE bs.book_id = $1 AND s.subject_type = 'CONTENT_WARNING'::subject_type
+ORDER BY s.subject_name
 `
 
 type GetBookContentWarningsRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Name string      `json:"name"`
+	ID          pgtype.UUID `json:"id"`
+	SubjectName string      `json:"subjectName"`
 }
 
 func (q *Queries) GetBookContentWarnings(ctx context.Context, bookID pgtype.UUID) ([]GetBookContentWarningsRow, error) {
@@ -328,7 +331,7 @@ func (q *Queries) GetBookContentWarnings(ctx context.Context, bookID pgtype.UUID
 	items := []GetBookContentWarningsRow{}
 	for rows.Next() {
 		var i GetBookContentWarningsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.SubjectName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -342,24 +345,24 @@ func (q *Queries) GetBookContentWarnings(ctx context.Context, bookID pgtype.UUID
 const getBookContributors = `-- name: GetBookContributors :many
 SELECT
     c.id,
-    c.name,
-    bc.role,
-    bc.display_order
-FROM book_contributors AS bc
-INNER JOIN contributors AS c ON bc.contributor_id = c.id
-WHERE bc.book_id = $1
-ORDER BY bc.display_order, bc.role, c.name
+    c.contributor_name,
+    bc.contributor_role,
+    bc.order_index
+FROM book_contributor AS bc
+INNER JOIN contributor AS c ON bc.contributor_id = c.id
+WHERE bc.edition_id = $1
+ORDER BY bc.order_index, bc.contributor_role, c.contributor_name
 `
 
 type GetBookContributorsRow struct {
-	ID           pgtype.UUID `json:"id"`
-	Name         string      `json:"name"`
-	Role         string      `json:"role"`
-	DisplayOrder pgtype.Int8 `json:"displayOrder"`
+	ID              pgtype.UUID     `json:"id"`
+	ContributorName string          `json:"contributorName"`
+	ContributorRole ContributorRole `json:"contributorRole"`
+	OrderIndex      int64           `json:"orderIndex"`
 }
 
-func (q *Queries) GetBookContributors(ctx context.Context, bookID pgtype.UUID) ([]GetBookContributorsRow, error) {
-	rows, err := q.db.Query(ctx, getBookContributors, bookID)
+func (q *Queries) GetBookContributors(ctx context.Context, editionID pgtype.UUID) ([]GetBookContributorsRow, error) {
+	rows, err := q.db.Query(ctx, getBookContributors, editionID)
 	if err != nil {
 		return nil, err
 	}
@@ -369,9 +372,9 @@ func (q *Queries) GetBookContributors(ctx context.Context, bookID pgtype.UUID) (
 		var i GetBookContributorsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.Name,
-			&i.Role,
-			&i.DisplayOrder,
+			&i.ContributorName,
+			&i.ContributorRole,
+			&i.OrderIndex,
 		); err != nil {
 			return nil, err
 		}
@@ -384,25 +387,38 @@ func (q *Queries) GetBookContributors(ctx context.Context, bookID pgtype.UUID) (
 }
 
 const getBookCurrentPrices = `-- name: GetBookCurrentPrices :many
-SELECT
+WITH latest_prices AS (
+    SELECT p.id, p.sample_date, p.vendor_id, p.book_id, p.edition_id, p.condition, p.is_rental, p.url, p.price, p.currency, ROW_NUMBER() OVER (
+        PARTITION BY vendor_id, book_id, condition, is_rental
+        ORDER BY sample_date DESC
+    ) AS rn
+    FROM vendor_price AS p
+)
+SELECT 
     id,
-    vendor_name,
-    price_cents,
+    sample_date,
+    vendor_id,
+    book_id,
+    edition_id,
     condition,
+    is_rental,
     url,
-    last_checked
-FROM vendor_prices
-WHERE book_id = $1 AND is_current = TRUE
-ORDER BY price_cents ASC, vendor_name ASC
+    price,
+    currency
+FROM latest_prices WHERE book_id = $1 AND rn = 1
 `
 
 type GetBookCurrentPricesRow struct {
-	ID          int64       `json:"id"`
-	VendorName  string      `json:"vendorName"`
-	PriceCents  int64       `json:"priceCents"`
-	Condition   pgtype.Text `json:"condition"`
-	Url         pgtype.Text `json:"url"`
-	LastChecked time.Time   `json:"lastChecked"`
+	ID         pgtype.UUID          `json:"id"`
+	SampleDate pgtype.Timestamptz   `json:"sampleDate"`
+	VendorID   pgtype.UUID          `json:"vendorId"`
+	BookID     pgtype.UUID          `json:"bookId"`
+	EditionID  uuid.UUID            `json:"editionId"`
+	Condition  NullProductCondition `json:"condition"`
+	IsRental   bool                 `json:"isRental"`
+	Url        string               `json:"url"`
+	Price      int64                `json:"price"`
+	Currency   string               `json:"currency"`
 }
 
 func (q *Queries) GetBookCurrentPrices(ctx context.Context, bookID pgtype.UUID) ([]GetBookCurrentPricesRow, error) {
@@ -416,11 +432,15 @@ func (q *Queries) GetBookCurrentPrices(ctx context.Context, bookID pgtype.UUID) 
 		var i GetBookCurrentPricesRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.VendorName,
-			&i.PriceCents,
+			&i.SampleDate,
+			&i.VendorID,
+			&i.BookID,
+			&i.EditionID,
 			&i.Condition,
+			&i.IsRental,
 			&i.Url,
-			&i.LastChecked,
+			&i.Price,
+			&i.Currency,
 		); err != nil {
 			return nil, err
 		}
@@ -434,17 +454,17 @@ func (q *Queries) GetBookCurrentPrices(ctx context.Context, bookID pgtype.UUID) 
 
 const getBookGenres = `-- name: GetBookGenres :many
 SELECT
-    sc.id,
-    sc.name
-FROM book_subjects AS bs
-INNER JOIN subject_categories AS sc ON bs.subject_category_id = sc.id
-WHERE bs.book_id = $1 AND sc.category_type = 'genre'
-ORDER BY sc.name
+    s.id,
+    s.subject_name
+FROM book_subject AS bs
+INNER JOIN subject AS s ON bs.subject_id = s.id
+WHERE bs.book_id = $1 AND s.subject_type = 'GENRE'::subject_type
+ORDER BY s.subject_name
 `
 
 type GetBookGenresRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Name string      `json:"name"`
+	ID          pgtype.UUID `json:"id"`
+	SubjectName string      `json:"subjectName"`
 }
 
 func (q *Queries) GetBookGenres(ctx context.Context, bookID pgtype.UUID) ([]GetBookGenresRow, error) {
@@ -456,7 +476,7 @@ func (q *Queries) GetBookGenres(ctx context.Context, bookID pgtype.UUID) ([]GetB
 	items := []GetBookGenresRow{}
 	for rows.Next() {
 		var i GetBookGenresRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.SubjectName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -470,23 +490,23 @@ func (q *Queries) GetBookGenres(ctx context.Context, bookID pgtype.UUID) ([]GetB
 const getBookLinks = `-- name: GetBookLinks :many
 SELECT
     id,
-    name,
-    url,
-    display_order
-FROM book_links
+    edition_id,
+    title,
+    url
+FROM book_link
 WHERE book_id = $1
-ORDER BY display_order, name
+ORDER BY title
 `
 
 type GetBookLinksRow struct {
-	ID           int64       `json:"id"`
-	Name         string      `json:"name"`
-	Url          string      `json:"url"`
-	DisplayOrder pgtype.Int8 `json:"displayOrder"`
+	ID        pgtype.UUID `json:"id"`
+	EditionID uuid.UUID   `json:"editionId"`
+	Title     string      `json:"title"`
+	Url       string      `json:"url"`
 }
 
-func (q *Queries) GetBookLinks(ctx context.Context, bookID pgtype.UUID) ([]GetBookLinksRow, error) {
-	rows, err := q.db.Query(ctx, getBookLinks, bookID)
+func (q *Queries) GetBookLinks(ctx context.Context, bookLink pgtype.UUID) ([]GetBookLinksRow, error) {
+	rows, err := q.db.Query(ctx, getBookLinks, bookLink)
 	if err != nil {
 		return nil, err
 	}
@@ -496,9 +516,9 @@ func (q *Queries) GetBookLinks(ctx context.Context, bookID pgtype.UUID) ([]GetBo
 		var i GetBookLinksRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.Name,
+			&i.EditionID,
+			&i.Title,
 			&i.Url,
-			&i.DisplayOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -512,17 +532,17 @@ func (q *Queries) GetBookLinks(ctx context.Context, bookID pgtype.UUID) ([]GetBo
 
 const getBookMoods = `-- name: GetBookMoods :many
 SELECT
-    sc.id,
-    sc.name
-FROM book_subjects AS bs
-INNER JOIN subject_categories AS sc ON bs.subject_category_id = sc.id
-WHERE bs.book_id = $1 AND sc.category_type = 'mood'
-ORDER BY sc.name
+    s.id,
+    s.subject_name
+FROM book_subject AS bs
+INNER JOIN subject AS s ON bs.subject_id = s.id
+WHERE bs.book_id = $1 AND s.subject_type = 'MOOD'::subject_type
+ORDER BY s.subject_name
 `
 
 type GetBookMoodsRow struct {
-	ID   pgtype.UUID `json:"id"`
-	Name string      `json:"name"`
+	ID          pgtype.UUID `json:"id"`
+	SubjectName string      `json:"subjectName"`
 }
 
 func (q *Queries) GetBookMoods(ctx context.Context, bookID pgtype.UUID) ([]GetBookMoodsRow, error) {
@@ -534,7 +554,7 @@ func (q *Queries) GetBookMoods(ctx context.Context, bookID pgtype.UUID) ([]GetBo
 	items := []GetBookMoodsRow{}
 	for rows.Next() {
 		var i GetBookMoodsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.SubjectName); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -545,40 +565,210 @@ func (q *Queries) GetBookMoods(ctx context.Context, bookID pgtype.UUID) ([]GetBo
 	return items, nil
 }
 
-const getBookSeries = `-- name: GetBookSeries :many
+const getEditionByID = `-- name: GetEditionByID :one
 SELECT
-    s.id,
-    s.name,
-    s.complete,
-    bs.position
-FROM book_series AS bs
-INNER JOIN series AS s ON bs.series_id = s.id
-WHERE bs.book_id = $1
-ORDER BY bs.position NULLS LAST, s.name
+    book_id,
+    publisher_id,
+    title,
+    subtitle,
+    publication_date,
+    media_type,
+    isbn,
+    asin,
+    oclc,
+    description_short,
+    description_exerpt,
+    description_full,
+    lang,
+    is_translation,
+    country,
+    msrp,
+    msrp_currency,
+    is_mature,
+    review_count,
+    rating_count,
+    rating_average
+FROM edition
+WHERE id = $1
+LIMIT 1
 `
 
-type GetBookSeriesRow struct {
-	ID       pgtype.UUID   `json:"id"`
-	Name     string        `json:"name"`
-	Complete bool          `json:"complete"`
-	Position pgtype.Float8 `json:"position"`
+type GetEditionByIDRow struct {
+	BookID            pgtype.UUID        `json:"bookId"`
+	PublisherID       pgtype.UUID        `json:"publisherId"`
+	Title             string             `json:"title"`
+	Subtitle          pgtype.Text        `json:"subtitle"`
+	PublicationDate   pgtype.Timestamptz `json:"publicationDate"`
+	MediaType         NullMediaType      `json:"mediaType"`
+	Isbn              pgtype.Text        `json:"isbn"`
+	Asin              pgtype.Text        `json:"asin"`
+	Oclc              pgtype.Int8        `json:"oclc"`
+	DescriptionShort  pgtype.Text        `json:"descriptionShort"`
+	DescriptionExerpt pgtype.Text        `json:"descriptionExerpt"`
+	DescriptionFull   pgtype.Text        `json:"descriptionFull"`
+	Lang              pgtype.Text        `json:"lang"`
+	IsTranslation     pgtype.Bool        `json:"isTranslation"`
+	Country           pgtype.Text        `json:"country"`
+	Msrp              pgtype.Int8        `json:"msrp"`
+	MsrpCurrency      pgtype.Text        `json:"msrpCurrency"`
+	IsMature          pgtype.Bool        `json:"isMature"`
+	ReviewCount       pgtype.Int8        `json:"reviewCount"`
+	RatingCount       pgtype.Int8        `json:"ratingCount"`
+	RatingAverage     pgtype.Float4      `json:"ratingAverage"`
 }
 
-func (q *Queries) GetBookSeries(ctx context.Context, bookID pgtype.UUID) ([]GetBookSeriesRow, error) {
-	rows, err := q.db.Query(ctx, getBookSeries, bookID)
+func (q *Queries) GetEditionByID(ctx context.Context, editionID pgtype.UUID) (GetEditionByIDRow, error) {
+	row := q.db.QueryRow(ctx, getEditionByID, editionID)
+	var i GetEditionByIDRow
+	err := row.Scan(
+		&i.BookID,
+		&i.PublisherID,
+		&i.Title,
+		&i.Subtitle,
+		&i.PublicationDate,
+		&i.MediaType,
+		&i.Isbn,
+		&i.Asin,
+		&i.Oclc,
+		&i.DescriptionShort,
+		&i.DescriptionExerpt,
+		&i.DescriptionFull,
+		&i.Lang,
+		&i.IsTranslation,
+		&i.Country,
+		&i.Msrp,
+		&i.MsrpCurrency,
+		&i.IsMature,
+		&i.ReviewCount,
+		&i.RatingCount,
+		&i.RatingAverage,
+	)
+	return i, err
+}
+
+const getEditionByISBN = `-- name: GetEditionByISBN :one
+SELECT
+    book_id,
+    publisher_id,
+    title,
+    subtitle,
+    publication_date,
+    media_type,
+    isbn,
+    asin,
+    oclc,
+    description_short,
+    description_exerpt,
+    description_full,
+    lang,
+    is_translation,
+    country,
+    msrp,
+    msrp_currency,
+    is_mature,
+    review_count,
+    rating_count,
+    rating_average
+FROM edition
+WHERE isbn = $1
+LIMIT 1
+`
+
+type GetEditionByISBNRow struct {
+	BookID            pgtype.UUID        `json:"bookId"`
+	PublisherID       pgtype.UUID        `json:"publisherId"`
+	Title             string             `json:"title"`
+	Subtitle          pgtype.Text        `json:"subtitle"`
+	PublicationDate   pgtype.Timestamptz `json:"publicationDate"`
+	MediaType         NullMediaType      `json:"mediaType"`
+	Isbn              pgtype.Text        `json:"isbn"`
+	Asin              pgtype.Text        `json:"asin"`
+	Oclc              pgtype.Int8        `json:"oclc"`
+	DescriptionShort  pgtype.Text        `json:"descriptionShort"`
+	DescriptionExerpt pgtype.Text        `json:"descriptionExerpt"`
+	DescriptionFull   pgtype.Text        `json:"descriptionFull"`
+	Lang              pgtype.Text        `json:"lang"`
+	IsTranslation     pgtype.Bool        `json:"isTranslation"`
+	Country           pgtype.Text        `json:"country"`
+	Msrp              pgtype.Int8        `json:"msrp"`
+	MsrpCurrency      pgtype.Text        `json:"msrpCurrency"`
+	IsMature          pgtype.Bool        `json:"isMature"`
+	ReviewCount       pgtype.Int8        `json:"reviewCount"`
+	RatingCount       pgtype.Int8        `json:"ratingCount"`
+	RatingAverage     pgtype.Float4      `json:"ratingAverage"`
+}
+
+func (q *Queries) GetEditionByISBN(ctx context.Context, isbn pgtype.Text) (GetEditionByISBNRow, error) {
+	row := q.db.QueryRow(ctx, getEditionByISBN, isbn)
+	var i GetEditionByISBNRow
+	err := row.Scan(
+		&i.BookID,
+		&i.PublisherID,
+		&i.Title,
+		&i.Subtitle,
+		&i.PublicationDate,
+		&i.MediaType,
+		&i.Isbn,
+		&i.Asin,
+		&i.Oclc,
+		&i.DescriptionShort,
+		&i.DescriptionExerpt,
+		&i.DescriptionFull,
+		&i.Lang,
+		&i.IsTranslation,
+		&i.Country,
+		&i.Msrp,
+		&i.MsrpCurrency,
+		&i.IsMature,
+		&i.ReviewCount,
+		&i.RatingCount,
+		&i.RatingAverage,
+	)
+	return i, err
+}
+
+const getOrCreateCollectionBatch = `-- name: GetOrCreateCollectionBatch :many
+
+WITH input_collection AS (
+    SELECT
+        unnest($1::text[]) AS collection_name,
+        unnest($2::boolean[]) AS complete
+),
+inserted AS (
+    INSERT INTO collection (id, collection_name, complete)
+    SELECT uuidv7(), collection_name, complete
+    FROM input_collection
+    ON CONFLICT (collection_name) DO UPDATE
+        SET complete = excluded.complete
+    RETURNING id, collection_name, complete
+)
+SELECT id, collection_name, complete FROM inserted
+`
+
+type GetOrCreateCollectionBatchParams struct {
+	CollectionName []string `json:"collectionName"`
+	Complete       []bool   `json:"complete"`
+}
+
+type GetOrCreateCollectionBatchRow struct {
+	ID             pgtype.UUID `json:"id"`
+	CollectionName string      `json:"collectionName"`
+	Complete       bool        `json:"complete"`
+}
+
+// ============================================================================
+// Collection Queries
+// ============================================================================
+func (q *Queries) GetOrCreateCollectionBatch(ctx context.Context, arg GetOrCreateCollectionBatchParams) ([]GetOrCreateCollectionBatchRow, error) {
+	rows, err := q.db.Query(ctx, getOrCreateCollectionBatch, arg.CollectionName, arg.Complete)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []GetBookSeriesRow{}
+	items := []GetOrCreateCollectionBatchRow{}
 	for rows.Next() {
-		var i GetBookSeriesRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Complete,
-			&i.Position,
-		); err != nil {
+		var i GetOrCreateCollectionBatchRow
+		if err := rows.Scan(&i.ID, &i.CollectionName, &i.Complete); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -592,21 +782,21 @@ func (q *Queries) GetBookSeries(ctx context.Context, bookID pgtype.UUID) ([]GetB
 const getOrCreateContributorsByNames = `-- name: GetOrCreateContributorsByNames :many
 
 WITH input_contributors AS (
-    SELECT unnest($1::text[]) AS name
+    SELECT unnest($1::text[]) AS contributor_name
 ),
 inserted AS (
-    INSERT INTO contributors (id, name)
-    SELECT uuidv7(), name
+    INSERT INTO contributor (id, contributor_name)
+    SELECT uuidv7(), contributor_name
     FROM input_contributors
-    ON CONFLICT (name) DO NOTHING
-    RETURNING id, name
+    ON CONFLICT (contributor_name) DO NOTHING
+    RETURNING id, contributor_name
 )
 SELECT
     COALESCE(i.id, c.id) AS id,
-    COALESCE(i.name, c.name) AS name
+    COALESCE(i.contributor_name, c.contributor_name) AS name
 FROM input_contributors ic
-LEFT JOIN inserted i ON i.name = ic.name
-LEFT JOIN contributors c ON c.name = ic.name AND i.name IS NULL
+LEFT JOIN inserted i ON i.contributor_name = ic.contributor_name
+LEFT JOIN contributor c ON c.contributor_name = ic.contributor_name AND i.contributor_name IS NULL
 `
 
 type GetOrCreateContributorsByNamesRow struct {
@@ -617,8 +807,8 @@ type GetOrCreateContributorsByNamesRow struct {
 // ============================================================================
 // Contributor Queries
 // ============================================================================
-func (q *Queries) GetOrCreateContributorsByNames(ctx context.Context, dollar_1 []string) ([]GetOrCreateContributorsByNamesRow, error) {
-	rows, err := q.db.Query(ctx, getOrCreateContributorsByNames, dollar_1)
+func (q *Queries) GetOrCreateContributorsByNames(ctx context.Context, contributorNames []string) ([]GetOrCreateContributorsByNamesRow, error) {
+	rows, err := q.db.Query(ctx, getOrCreateContributorsByNames, contributorNames)
 	if err != nil {
 		return nil, err
 	}
@@ -640,15 +830,15 @@ func (q *Queries) GetOrCreateContributorsByNames(ctx context.Context, dollar_1 [
 const getOrCreatePublisherByName = `-- name: GetOrCreatePublisherByName :one
 
 WITH inserted AS (
-    INSERT INTO publishers (id, name)
+    INSERT INTO publisher (id, publisher_name)
     VALUES (uuidv7(), $1)
-    ON CONFLICT (name) DO NOTHING
+    ON CONFLICT (publisher_name) DO NOTHING
     RETURNING id
 )
 SELECT id FROM inserted
 UNION ALL
-SELECT id FROM publishers
-WHERE name = $1
+SELECT id FROM publisher
+WHERE publisher_name = $1
   AND NOT EXISTS (SELECT 1 FROM inserted)
 LIMIT 1
 `
@@ -656,116 +846,64 @@ LIMIT 1
 // ============================================================================
 // Publisher Queries
 // ============================================================================
-func (q *Queries) GetOrCreatePublisherByName(ctx context.Context, name string) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, getOrCreatePublisherByName, name)
+func (q *Queries) GetOrCreatePublisherByName(ctx context.Context, publisherName string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getOrCreatePublisherByName, publisherName)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
 }
 
-const getOrCreateSeriesBatch = `-- name: GetOrCreateSeriesBatch :many
+const getOrCreateSubjectBatch = `-- name: GetOrCreateSubjectBatch :many
 
-WITH input_series AS (
+WITH input_subjects AS (
     SELECT
-        unnest($1::text[]) AS name,
-        unnest($2::boolean[]) AS complete
+        unnest($1::text[]) AS subject_name,
+        unnest($2::subject_type[]) AS subject_type
 ),
 inserted AS (
-    INSERT INTO series (id, name, complete)
-    SELECT uuidv7(), name, complete
-    FROM input_series
-    ON CONFLICT (name) DO UPDATE
-        SET complete = excluded.complete
-    RETURNING id, name, complete
-)
-SELECT id, name, complete FROM inserted
-`
-
-type GetOrCreateSeriesBatchParams struct {
-	Column1 []string `json:"column1"`
-	Column2 []bool   `json:"column2"`
-}
-
-type GetOrCreateSeriesBatchRow struct {
-	ID       pgtype.UUID `json:"id"`
-	Name     string      `json:"name"`
-	Complete bool        `json:"complete"`
-}
-
-// ============================================================================
-// Series Queries
-// ============================================================================
-func (q *Queries) GetOrCreateSeriesBatch(ctx context.Context, arg GetOrCreateSeriesBatchParams) ([]GetOrCreateSeriesBatchRow, error) {
-	rows, err := q.db.Query(ctx, getOrCreateSeriesBatch, arg.Column1, arg.Column2)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []GetOrCreateSeriesBatchRow{}
-	for rows.Next() {
-		var i GetOrCreateSeriesBatchRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Complete); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getOrCreateSubjectCategoriesBatch = `-- name: GetOrCreateSubjectCategoriesBatch :many
-
-WITH input_categories AS (
-    SELECT
-        unnest($1::text[]) AS name,
-        unnest($2::text[]) AS category_type
-),
-inserted AS (
-    INSERT INTO subject_categories (id, name, category_type)
-    SELECT uuidv7(), name, category_type
-    FROM input_categories
-    ON CONFLICT (name, category_type) DO NOTHING
-    RETURNING id, name, category_type
+    INSERT INTO subject (id, subject_name, subject_type)
+    SELECT uuidv7(), subject_name, subject_type
+    FROM input_subjects
+    ON CONFLICT (subject_name, subject_type) DO NOTHING
+    RETURNING id, subject_name, subject_type
 )
 SELECT
     COALESCE(i.id, sc.id) AS id,
-    COALESCE(i.name, sc.name) AS name,
-    COALESCE(i.category_type, sc.category_type) AS category_type
-FROM input_categories ic
+    COALESCE(i.subject_name, sc.subject_name) AS subject_name,
+    COALESCE(i.subject_type, sc.subject_type) AS subject_type
+FROM input_subjects s
 LEFT JOIN inserted i
-    ON i.name = ic.name AND i.category_type = ic.category_type
-LEFT JOIN subject_categories sc
-    ON sc.name = ic.name
-    AND sc.category_type = ic.category_type
-    AND i.name IS NULL
+    ON i.subject_name = s.subject_name AND i.subject_type = s.subject_type
+LEFT JOIN subject sc
+    ON sc.subject_name = s.subject_name
+    AND sc.subject_type = s.subject_type
+    AND i.subject_name IS NULL
 `
 
-type GetOrCreateSubjectCategoriesBatchParams struct {
-	Column1 []string `json:"column1"`
-	Column2 []string `json:"column2"`
+type GetOrCreateSubjectBatchParams struct {
+	SubjectName []string      `json:"subjectName"`
+	SubjectType []SubjectType `json:"subjectType"`
 }
 
-type GetOrCreateSubjectCategoriesBatchRow struct {
-	ID           pgtype.UUID `json:"id"`
-	Name         string      `json:"name"`
-	CategoryType string      `json:"categoryType"`
+type GetOrCreateSubjectBatchRow struct {
+	ID          pgtype.UUID `json:"id"`
+	SubjectName string      `json:"subjectName"`
+	SubjectType SubjectType `json:"subjectType"`
 }
 
 // ============================================================================
-// Subject Category Queries
+// Subject Queries
 // ============================================================================
-func (q *Queries) GetOrCreateSubjectCategoriesBatch(ctx context.Context, arg GetOrCreateSubjectCategoriesBatchParams) ([]GetOrCreateSubjectCategoriesBatchRow, error) {
-	rows, err := q.db.Query(ctx, getOrCreateSubjectCategoriesBatch, arg.Column1, arg.Column2)
+func (q *Queries) GetOrCreateSubjectBatch(ctx context.Context, arg GetOrCreateSubjectBatchParams) ([]GetOrCreateSubjectBatchRow, error) {
+	rows, err := q.db.Query(ctx, getOrCreateSubjectBatch, arg.SubjectName, arg.SubjectType)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []GetOrCreateSubjectCategoriesBatchRow{}
+	items := []GetOrCreateSubjectBatchRow{}
 	for rows.Next() {
-		var i GetOrCreateSubjectCategoriesBatchRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.CategoryType); err != nil {
+		var i GetOrCreateSubjectBatchRow
+		if err := rows.Scan(&i.ID, &i.SubjectName, &i.SubjectType); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -774,15 +912,41 @@ func (q *Queries) GetOrCreateSubjectCategoriesBatch(ctx context.Context, arg Get
 		return nil, err
 	}
 	return items, nil
+}
+
+const getOrCreateVendorByName = `-- name: GetOrCreateVendorByName :one
+
+WITH inserted AS (
+    INSERT INTO vendor (id, vendor_name)
+    VALUES (uuidv7(), $1)
+    ON CONFLICT (vendor_name) DO NOTHING
+    RETURNING id
+)
+SELECT id FROM inserted
+UNION ALL
+SELECT id FROM vendor
+WHERE vendor_name = $1
+  AND NOT EXISTS (SELECT 1 FROM inserted)
+LIMIT 1
+`
+
+// ============================================================================
+// Vendor Queries
+// ============================================================================
+func (q *Queries) GetOrCreateVendorByName(ctx context.Context, vendorName string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getOrCreateVendorByName, vendorName)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getPublisherByID = `-- name: GetPublisherByID :one
 SELECT
     id,
-    name,
-    created_at,
-    updated_at
-FROM publishers
+    publisher_name,
+    description,
+    url
+FROM publisher
 WHERE id = $1
 LIMIT 1
 `
@@ -792,140 +956,111 @@ func (q *Queries) GetPublisherByID(ctx context.Context, id pgtype.UUID) (Publish
 	var i Publisher
 	err := row.Scan(
 		&i.ID,
-		&i.Name,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.PublisherName,
+		&i.Description,
+		&i.Url,
 	)
 	return i, err
 }
 
-const upsertBook = `-- name: UpsertBook :one
-
-INSERT INTO books (
-    id, isbn13, isbn10, title, subtitle, publisher_id,
-    publication_date, edition, format, pages, language,
-    maturity_rating, cover_url, description_short,
-    description_full, description_excerpt,
-    review_count, rating, ratings_count,
-    msrp_cents, currency, print_type
-) VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11,
-    $12, $13, $14,
-    $15, $16,
-    $17, $18, $19,
-    $20, $21, $22
-)
-ON CONFLICT (id) DO UPDATE
-    SET
-        isbn13 = coalesce(excluded.isbn13, books.isbn13),
-        isbn10 = coalesce(excluded.isbn10, books.isbn10),
-        title = excluded.title,
-        subtitle = excluded.subtitle,
-        publisher_id = coalesce(excluded.publisher_id, books.publisher_id),
-        publication_date
-        = coalesce(excluded.publication_date, books.publication_date),
-        edition = coalesce(excluded.edition, books.edition),
-        format = coalesce(excluded.format, books.format),
-        pages = coalesce(excluded.pages, books.pages),
-        language = coalesce(excluded.language, books.language),
-        maturity_rating
-        = coalesce(excluded.maturity_rating, books.maturity_rating),
-        cover_url = coalesce(excluded.cover_url, books.cover_url),
-        description_short
-        = coalesce(excluded.description_short, books.description_short),
-        description_full
-        = coalesce(excluded.description_full, books.description_full),
-        description_excerpt
-        = coalesce(excluded.description_excerpt, books.description_excerpt),
-        review_count = greatest(excluded.review_count, books.review_count),
-        rating = coalesce(excluded.rating, books.rating),
-        ratings_count = greatest(excluded.ratings_count, books.ratings_count),
-        msrp_cents = coalesce(excluded.msrp_cents, books.msrp_cents),
-        currency = coalesce(excluded.currency, books.currency),
-        print_type = coalesce(excluded.print_type, books.print_type)
-RETURNING id, isbn13, isbn10, title, subtitle, publisher_id, publication_date, edition, format, print_type, pages, language, maturity_rating, cover_url, description_short, description_full, description_excerpt, review_count, rating, ratings_count, msrp_cents, currency, created_at, updated_at
+const getVendorByID = `-- name: GetVendorByID :one
+SELECT
+    id,
+    vendor_name,
+    description,
+    url
+FROM vendor
+WHERE id = $1
+LIMIT 1
 `
 
-type UpsertBookParams struct {
-	ID                 pgtype.UUID    `json:"id"`
-	Isbn13             pgtype.Text    `json:"isbn13"`
-	Isbn10             pgtype.Text    `json:"isbn10"`
-	Title              string         `json:"title"`
-	Subtitle           pgtype.Text    `json:"subtitle"`
-	PublisherID        uuid.UUID      `json:"publisherId"`
-	PublicationDate    pgtype.Date    `json:"publicationDate"`
-	Edition            pgtype.Text    `json:"edition"`
-	Format             pgtype.Text    `json:"format"`
-	Pages              pgtype.Int8    `json:"pages"`
-	Language           pgtype.Text    `json:"language"`
-	MaturityRating     pgtype.Text    `json:"maturityRating"`
-	CoverUrl           pgtype.Text    `json:"coverUrl"`
-	DescriptionShort   pgtype.Text    `json:"descriptionShort"`
-	DescriptionFull    pgtype.Text    `json:"descriptionFull"`
-	DescriptionExcerpt pgtype.Text    `json:"descriptionExcerpt"`
-	ReviewCount        pgtype.Int8    `json:"reviewCount"`
-	Rating             pgtype.Numeric `json:"rating"`
-	RatingsCount       pgtype.Int8    `json:"ratingsCount"`
-	MsrpCents          pgtype.Int8    `json:"msrpCents"`
-	Currency           pgtype.Text    `json:"currency"`
-	PrintType          pgtype.Text    `json:"printType"`
-}
-
-// ============================================================================
-// Book Queries
-// ============================================================================
-func (q *Queries) UpsertBook(ctx context.Context, arg UpsertBookParams) (Book, error) {
-	row := q.db.QueryRow(ctx, upsertBook,
-		arg.ID,
-		arg.Isbn13,
-		arg.Isbn10,
-		arg.Title,
-		arg.Subtitle,
-		arg.PublisherID,
-		arg.PublicationDate,
-		arg.Edition,
-		arg.Format,
-		arg.Pages,
-		arg.Language,
-		arg.MaturityRating,
-		arg.CoverUrl,
-		arg.DescriptionShort,
-		arg.DescriptionFull,
-		arg.DescriptionExcerpt,
-		arg.ReviewCount,
-		arg.Rating,
-		arg.RatingsCount,
-		arg.MsrpCents,
-		arg.Currency,
-		arg.PrintType,
-	)
-	var i Book
+func (q *Queries) GetVendorByID(ctx context.Context, id pgtype.UUID) (Vendor, error) {
+	row := q.db.QueryRow(ctx, getVendorByID, id)
+	var i Vendor
 	err := row.Scan(
 		&i.ID,
-		&i.Isbn13,
-		&i.Isbn10,
-		&i.Title,
-		&i.Subtitle,
-		&i.PublisherID,
-		&i.PublicationDate,
-		&i.Edition,
-		&i.Format,
-		&i.PrintType,
-		&i.Pages,
-		&i.Language,
-		&i.MaturityRating,
-		&i.CoverUrl,
-		&i.DescriptionShort,
-		&i.DescriptionFull,
-		&i.DescriptionExcerpt,
-		&i.ReviewCount,
-		&i.Rating,
-		&i.RatingsCount,
-		&i.MsrpCents,
-		&i.Currency,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.VendorName,
+		&i.Description,
+		&i.Url,
 	)
 	return i, err
+}
+
+const udateEdition = `-- name: UdateEdition :exec
+UPDATE edition SET
+    book_id = $1,
+    publisher_id = $2,
+    title = $3,
+    subtitle = $4,
+    publication_date = $5,
+    media_type = $6,
+    isbn = $7,
+    asin = $8,
+    oclc = $9,
+    description_short = $10,
+    description_exerpt = $11,
+    description_full = $12,
+    lang = $13,
+    is_translation = $14,
+    country = $15,
+    msrp = $16,
+    msrp_currency = $17,
+    is_mature = $18,
+    review_count = $19,
+    rating_count = $20,
+    rating_average = $21
+WHERE id = $22
+`
+
+type UdateEditionParams struct {
+	BookID             pgtype.UUID        `json:"bookId"`
+	PublisherID        pgtype.UUID        `json:"publisherId"`
+	Title              string             `json:"title"`
+	Subtitle           pgtype.Text        `json:"subtitle"`
+	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
+	MediaType          NullMediaType      `json:"mediaType"`
+	Isbn               pgtype.Text        `json:"isbn"`
+	Asin               pgtype.Text        `json:"asin"`
+	Oclc               pgtype.Int8        `json:"oclc"`
+	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
+	DescriptionExcerpt pgtype.Text        `json:"descriptionExcerpt"`
+	DescriptionFull    pgtype.Text        `json:"descriptionFull"`
+	Lang               pgtype.Text        `json:"lang"`
+	IsTranslation      pgtype.Bool        `json:"isTranslation"`
+	Country            pgtype.Text        `json:"country"`
+	Msrp               pgtype.Int8        `json:"msrp"`
+	MsrpCurrency       pgtype.Text        `json:"msrpCurrency"`
+	IsMature           pgtype.Bool        `json:"isMature"`
+	ReviewCount        pgtype.Int8        `json:"reviewCount"`
+	RatingCount        pgtype.Int8        `json:"ratingCount"`
+	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
+	EditionID          pgtype.UUID        `json:"editionId"`
+}
+
+func (q *Queries) UdateEdition(ctx context.Context, arg UdateEditionParams) error {
+	_, err := q.db.Exec(ctx, udateEdition,
+		arg.BookID,
+		arg.PublisherID,
+		arg.Title,
+		arg.Subtitle,
+		arg.PublicationDate,
+		arg.MediaType,
+		arg.Isbn,
+		arg.Asin,
+		arg.Oclc,
+		arg.DescriptionShort,
+		arg.DescriptionExcerpt,
+		arg.DescriptionFull,
+		arg.Lang,
+		arg.IsTranslation,
+		arg.Country,
+		arg.Msrp,
+		arg.MsrpCurrency,
+		arg.IsMature,
+		arg.ReviewCount,
+		arg.RatingCount,
+		arg.RatingAverage,
+		arg.EditionID,
+	)
+	return err
 }

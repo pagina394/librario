@@ -4,26 +4,26 @@
 
 -- name: GetOrCreatePublisherByName :one
 WITH inserted AS (
-    INSERT INTO publishers (id, name)
-    VALUES (uuidv7(), $1)
-    ON CONFLICT (name) DO NOTHING
+    INSERT INTO publisher (id, publisher_name)
+    VALUES (uuidv7(), sqlc.arg(publisher_name))
+    ON CONFLICT (publisher_name) DO NOTHING
     RETURNING id
 )
 SELECT id FROM inserted
 UNION ALL
-SELECT id FROM publishers
-WHERE name = $1
+SELECT id FROM publisher
+WHERE publisher_name = sqlc.arg(publisher_name)
   AND NOT EXISTS (SELECT 1 FROM inserted)
 LIMIT 1;
 
 -- name: GetPublisherByID :one
 SELECT
     id,
-    name,
-    created_at,
-    updated_at
-FROM publishers
-WHERE id = $1
+    publisher_name,
+    description,
+    url
+FROM publisher
+WHERE id = sqlc.arg(id)
 LIMIT 1;
 
 -- ============================================================================
@@ -32,324 +32,355 @@ LIMIT 1;
 
 -- name: GetOrCreateContributorsByNames :many
 WITH input_contributors AS (
-    SELECT unnest($1::text[]) AS name
+    SELECT unnest(sqlc.arg(contributor_names)::text[]) AS contributor_name
 ),
 inserted AS (
-    INSERT INTO contributors (id, name)
-    SELECT uuidv7(), name
+    INSERT INTO contributor (id, contributor_name)
+    SELECT uuidv7(), contributor_name
     FROM input_contributors
-    ON CONFLICT (name) DO NOTHING
-    RETURNING id, name
+    ON CONFLICT (contributor_name) DO NOTHING
+    RETURNING id, contributor_name
 )
 SELECT
     COALESCE(i.id, c.id) AS id,
-    COALESCE(i.name, c.name) AS name
+    COALESCE(i.contributor_name, c.contributor_name) AS name
 FROM input_contributors ic
-LEFT JOIN inserted i ON i.name = ic.name
-LEFT JOIN contributors c ON c.name = ic.name AND i.name IS NULL;
+LEFT JOIN inserted i ON i.contributor_name = ic.contributor_name
+LEFT JOIN contributor c ON c.contributor_name = ic.contributor_name AND i.contributor_name IS NULL;
 
 -- ============================================================================
--- Series Queries
+-- Collection Queries
 -- ============================================================================
 
--- name: GetOrCreateSeriesBatch :many
-WITH input_series AS (
+-- name: GetOrCreateCollectionBatch :many
+WITH input_collection AS (
     SELECT
-        unnest($1::text[]) AS name,
-        unnest($2::boolean[]) AS complete
+        unnest(sqlc.arg(collection_name)::text[]) AS collection_name,
+        unnest(sqlc.arg(complete)::boolean[]) AS complete
 ),
 inserted AS (
-    INSERT INTO series (id, name, complete)
-    SELECT uuidv7(), name, complete
-    FROM input_series
-    ON CONFLICT (name) DO UPDATE
+    INSERT INTO collection (id, collection_name, complete)
+    SELECT uuidv7(), collection_name, complete
+    FROM input_collection
+    ON CONFLICT (collection_name) DO UPDATE
         SET complete = excluded.complete
-    RETURNING id, name, complete
+    RETURNING id, collection_name, complete
 )
-SELECT id, name, complete FROM inserted;
+SELECT id, collection_name, complete FROM inserted;
 
 -- ============================================================================
--- Subject Category Queries
+-- Subject Queries
 -- ============================================================================
 
--- name: GetOrCreateSubjectCategoriesBatch :many
-WITH input_categories AS (
+-- name: GetOrCreateSubjectBatch :many
+WITH input_subjects AS (
     SELECT
-        unnest($1::text[]) AS name,
-        unnest($2::text[]) AS category_type
+        unnest(sqlc.arg(subject_name)::text[]) AS subject_name,
+        unnest(sqlc.arg(subject_type)::subject_type[]) AS subject_type
 ),
 inserted AS (
-    INSERT INTO subject_categories (id, name, category_type)
-    SELECT uuidv7(), name, category_type
-    FROM input_categories
-    ON CONFLICT (name, category_type) DO NOTHING
-    RETURNING id, name, category_type
+    INSERT INTO subject (id, subject_name, subject_type)
+    SELECT uuidv7(), subject_name, subject_type
+    FROM input_subjects
+    ON CONFLICT (subject_name, subject_type) DO NOTHING
+    RETURNING id, subject_name, subject_type
 )
 SELECT
     COALESCE(i.id, sc.id) AS id,
-    COALESCE(i.name, sc.name) AS name,
-    COALESCE(i.category_type, sc.category_type) AS category_type
-FROM input_categories ic
+    COALESCE(i.subject_name, sc.subject_name) AS subject_name,
+    COALESCE(i.subject_type, sc.subject_type) AS subject_type
+FROM input_subjects s
 LEFT JOIN inserted i
-    ON i.name = ic.name AND i.category_type = ic.category_type
-LEFT JOIN subject_categories sc
-    ON sc.name = ic.name
-    AND sc.category_type = ic.category_type
-    AND i.name IS NULL;
+    ON i.subject_name = s.subject_name AND i.subject_type = s.subject_type
+LEFT JOIN subject sc
+    ON sc.subject_name = s.subject_name
+    AND sc.subject_type = s.subject_type
+    AND i.subject_name IS NULL;
 
 -- ============================================================================
 -- Book Link Queries
 -- ============================================================================
 
 -- name: AddBookLinksBatch :exec
-INSERT INTO book_links (book_id, name, url, display_order)
+INSERT INTO book_link (book_id, edition_id, title, url)
 SELECT
-    $1::uuid,
-    unnest($2::text[]),
-    unnest($3::text[]),
-    unnest($4::bigint[])
+    sqlc.arg(book_id)::uuid,
+    sqlc.arg(edition_id)::uuid,
+    unnest(sqlc.arg(title)::text[]),
+    unnest(sqlc.arg(url)::text[])
 ON CONFLICT (book_id, url) DO UPDATE
     SET
-        name = excluded.name,
-        display_order = excluded.display_order;
+        title = excluded.title,
+        edition_id = excluded.edition_id;
 
 -- name: GetBookLinks :many
 SELECT
     id,
-    name,
-    url,
-    display_order
-FROM book_links
-WHERE book_id = $1
-ORDER BY display_order, name;
+    edition_id,
+    title,
+    url
+FROM book_link
+WHERE book_id = sqlc.arg(book_link)
+ORDER BY title;
 
--- name: DeleteBookLinks :exec
-DELETE FROM book_links
-WHERE book_id = $1;
+-- name: DeleteBookLinksByBook :exec
+DELETE FROM book_link
+WHERE book_id = sqlc.arg(book_id);
+
+-- name: DeleteBookLinksById :exec
+DELETE FROM book_link
+WHERE id = sqlc.arg(id);
 
 -- ============================================================================
--- Book Queries
+-- Edition Queries
 -- ============================================================================
 
--- name: UpsertBook :one
-INSERT INTO books (
-    id, isbn13, isbn10, title, subtitle, publisher_id,
-    publication_date, edition, format, pages, language,
-    maturity_rating, cover_url, description_short,
-    description_full, description_excerpt,
-    review_count, rating, ratings_count,
-    msrp_cents, currency, print_type
+-- name: CreateEdition :exec
+INSERT INTO edition (
+    id, book_id, publisher_id, title, subtitle,
+    publication_date, media_type, isbn, asin, oclc,
+    description_short, description_exerpt, description_full,
+    lang, is_translation, country,
+    msrp, msrp_currency,
+    is_mature, review_count, rating_count, rating_average
 ) VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11,
-    $12, $13, $14,
-    $15, $16,
-    $17, $18, $19,
-    $20, $21, $22
-)
-ON CONFLICT (id) DO UPDATE
-    SET
-        isbn13 = coalesce(excluded.isbn13, books.isbn13),
-        isbn10 = coalesce(excluded.isbn10, books.isbn10),
-        title = excluded.title,
-        subtitle = excluded.subtitle,
-        publisher_id = coalesce(excluded.publisher_id, books.publisher_id),
-        publication_date
-        = coalesce(excluded.publication_date, books.publication_date),
-        edition = coalesce(excluded.edition, books.edition),
-        format = coalesce(excluded.format, books.format),
-        pages = coalesce(excluded.pages, books.pages),
-        language = coalesce(excluded.language, books.language),
-        maturity_rating
-        = coalesce(excluded.maturity_rating, books.maturity_rating),
-        cover_url = coalesce(excluded.cover_url, books.cover_url),
-        description_short
-        = coalesce(excluded.description_short, books.description_short),
-        description_full
-        = coalesce(excluded.description_full, books.description_full),
-        description_excerpt
-        = coalesce(excluded.description_excerpt, books.description_excerpt),
-        review_count = greatest(excluded.review_count, books.review_count),
-        rating = coalesce(excluded.rating, books.rating),
-        ratings_count = greatest(excluded.ratings_count, books.ratings_count),
-        msrp_cents = coalesce(excluded.msrp_cents, books.msrp_cents),
-        currency = coalesce(excluded.currency, books.currency),
-        print_type = coalesce(excluded.print_type, books.print_type)
-RETURNING *;
+    sqlc.arg(id), sqlc.arg(book_id), sqlc.arg(publisher_id), sqlc.arg(title), sqlc.arg(subtitle),
+    sqlc.arg(publication_date), sqlc.arg(media_type), sqlc.arg(isbn), sqlc.arg(asin), sqlc.arg(oclc),
+    sqlc.arg(description_short), sqlc.arg(description_excerpt), sqlc.arg(description_full),
+    sqlc.arg(lang), sqlc.arg(is_translation), sqlc.arg(country),
+    sqlc.arg(msrp), sqlc.arg(msrp_currency),
+    sqlc.arg(is_mature), sqlc.arg(review_count), sqlc.arg(rating_count), sqlc.arg(rating_average)
+);
 
--- name: GetBookByISBN13 :one
+-- name: UdateEdition :exec
+UPDATE edition SET
+    book_id = sqlc.arg(book_id),
+    publisher_id = sqlc.arg(publisher_id),
+    title = sqlc.arg(title),
+    subtitle = sqlc.arg(subtitle),
+    publication_date = sqlc.arg(publication_date),
+    media_type = sqlc.arg(media_type),
+    isbn = sqlc.arg(isbn),
+    asin = sqlc.arg(asin),
+    oclc = sqlc.arg(oclc),
+    description_short = sqlc.arg(description_short),
+    description_exerpt = sqlc.arg(description_excerpt),
+    description_full = sqlc.arg(description_full),
+    lang = sqlc.arg(lang),
+    is_translation = sqlc.arg(is_translation),
+    country = sqlc.arg(country),
+    msrp = sqlc.arg(msrp),
+    msrp_currency = sqlc.arg(msrp_currency),
+    is_mature = sqlc.arg(is_mature),
+    review_count = sqlc.arg(review_count),
+    rating_count = sqlc.arg(rating_count),
+    rating_average = sqlc.arg(rating_average)
+WHERE id = sqlc.arg(edition_id);
+
+-- name: GetEditionByID :one
 SELECT
-    id,
-    isbn13,
-    isbn10,
+    book_id,
+    publisher_id,
     title,
     subtitle,
-    publisher_id,
     publication_date,
-    edition,
-    format,
-    print_type,
-    pages,
-    language,
-    maturity_rating,
-    cover_url,
+    media_type,
+    isbn,
+    asin,
+    oclc,
     description_short,
+    description_exerpt,
     description_full,
-    description_excerpt,
+    lang,
+    is_translation,
+    country,
+    msrp,
+    msrp_currency,
+    is_mature,
     review_count,
-    rating,
-    ratings_count,
-    msrp_cents,
-    currency,
-    created_at,
-    updated_at
-FROM books
-WHERE isbn13 = $1
+    rating_count,
+    rating_average
+FROM edition
+WHERE id = sqlc.arg(edition_id)
 LIMIT 1;
 
--- name: GetBookByISBN10 :one
+-- name: GetEditionByISBN :one
 SELECT
-    id,
-    isbn13,
-    isbn10,
+    book_id,
+    publisher_id,
     title,
     subtitle,
-    publisher_id,
     publication_date,
-    edition,
-    format,
-    print_type,
-    pages,
-    language,
-    maturity_rating,
-    cover_url,
+    media_type,
+    isbn,
+    asin,
+    oclc,
     description_short,
+    description_exerpt,
     description_full,
-    description_excerpt,
+    lang,
+    is_translation,
+    country,
+    msrp,
+    msrp_currency,
+    is_mature,
     review_count,
-    rating,
-    ratings_count,
-    msrp_cents,
-    currency,
-    created_at,
-    updated_at
-FROM books
-WHERE isbn10 = $1
+    rating_count,
+    rating_average
+FROM edition
+WHERE isbn = sqlc.arg(isbn)
 LIMIT 1;
 
--- ============================================================================
--- Book Contributor Queries
--- ============================================================================
+-- -- ============================================================================
+-- -- Book Contributor Queries
+-- -- ============================================================================
 
 -- name: AddBookContributorsBatch :exec
-INSERT INTO book_contributors (book_id, contributor_id, role, display_order)
+INSERT INTO book_contributor (edition_id, contributor_id, contributor_role, order_index)
 SELECT
-    $1::uuid,
-    unnest($2::uuid[]),
-    unnest($3::text[]),
-    unnest($4::bigint[])
-ON CONFLICT (book_id, contributor_id, role)
-DO UPDATE SET display_order = excluded.display_order;
+    sqlc.arg(edition_id)::uuid,
+    unnest(sqlc.arg(contributor_id)::uuid[]),
+    unnest(sqlc.arg(contributor_role)::contributor_role[]),
+    unnest(sqlc.arg(order_index)::bigint[])
+ON CONFLICT (edition_id, contributor_id, contributor_role)
+DO UPDATE SET order_index = excluded.order_index;
 
 -- name: GetBookContributors :many
 SELECT
     c.id,
-    c.name,
-    bc.role,
-    bc.display_order
-FROM book_contributors AS bc
-INNER JOIN contributors AS c ON bc.contributor_id = c.id
+    c.contributor_name,
+    bc.contributor_role,
+    bc.order_index
+FROM book_contributor AS bc
+INNER JOIN contributor AS c ON bc.contributor_id = c.id
+WHERE bc.edition_id = sqlc.arg(edition_id)
+ORDER BY bc.order_index, bc.contributor_role, c.contributor_name;
+
+-- ============================================================================
+-- Book Collection Queries
+-- ============================================================================
+
+-- name: AddBookCollectionBatch :exec
+INSERT INTO book_collection (book_id, collection_id, collection_index)
+SELECT
+    sqlc.arg(book_id)::uuid,
+    unnest(sqlc.arg(collection_id)::uuid[]),
+    unnest(sqlc.arg(collection_index)::double precision[])
+ON CONFLICT (book_id, collection_id)
+DO UPDATE SET collection_index = excluded.collection_index;
+
+-- name: GetBookCollection :many
+SELECT
+    c.id,
+    c.collection_name,
+    c.complete,
+    bc.collection_index
+FROM book_collection AS bc
+INNER JOIN collection AS c ON bc.collection_id = c.id
 WHERE bc.book_id = $1
-ORDER BY bc.display_order, bc.role, c.name;
-
--- ============================================================================
--- Book Series Queries
--- ============================================================================
-
--- name: AddBookSeriesBatch :exec
-INSERT INTO book_series (book_id, series_id, position)
-SELECT
-    $1::uuid,
-    unnest($2::uuid[]),
-    unnest($3::double precision[])
-ON CONFLICT (book_id, series_id)
-DO UPDATE SET position = excluded.position;
-
--- name: GetBookSeries :many
-SELECT
-    s.id,
-    s.name,
-    s.complete,
-    bs.position
-FROM book_series AS bs
-INNER JOIN series AS s ON bs.series_id = s.id
-WHERE bs.book_id = $1
-ORDER BY bs.position NULLS LAST, s.name;
+ORDER BY bc.collection_index NULLS LAST, c.collection_name;
 
 -- ============================================================================
 -- Book Subject Queries
 -- ============================================================================
 
 -- name: AddBookSubjectsBatch :exec
-INSERT INTO book_subjects (book_id, subject_category_id)
+INSERT INTO book_subject (book_id, subject_id)
 SELECT
-    $1::uuid,
-    unnest($2::uuid[])
+    sqlc.arg(book_id)::uuid,
+    unnest(sqlc.arg(subject_id)::uuid[])
 ON CONFLICT DO NOTHING;
 
 -- name: GetBookGenres :many
 SELECT
-    sc.id,
-    sc.name
-FROM book_subjects AS bs
-INNER JOIN subject_categories AS sc ON bs.subject_category_id = sc.id
-WHERE bs.book_id = $1 AND sc.category_type = 'genre'
-ORDER BY sc.name;
+    s.id,
+    s.subject_name
+FROM book_subject AS bs
+INNER JOIN subject AS s ON bs.subject_id = s.id
+WHERE bs.book_id = sqlc.arg(book_id) AND s.subject_type = 'GENRE'::subject_type
+ORDER BY s.subject_name;
 
 -- name: GetBookMoods :many
 SELECT
-    sc.id,
-    sc.name
-FROM book_subjects AS bs
-INNER JOIN subject_categories AS sc ON bs.subject_category_id = sc.id
-WHERE bs.book_id = $1 AND sc.category_type = 'mood'
-ORDER BY sc.name;
+    s.id,
+    s.subject_name
+FROM book_subject AS bs
+INNER JOIN subject AS s ON bs.subject_id = s.id
+WHERE bs.book_id = sqlc.arg(book_id) AND s.subject_type = 'MOOD'::subject_type
+ORDER BY s.subject_name;
 
 -- name: GetBookContentWarnings :many
 SELECT
-    sc.id,
-    sc.name
-FROM book_subjects AS bs
-INNER JOIN subject_categories AS sc ON bs.subject_category_id = sc.id
-WHERE bs.book_id = $1 AND sc.category_type = 'content_warning'
-ORDER BY sc.name;
+    s.id,
+    s.subject_name
+FROM book_subject AS bs
+INNER JOIN subject AS s ON bs.subject_id = s.id
+WHERE bs.book_id = sqlc.arg(book_id) AND s.subject_type = 'CONTENT_WARNING'::subject_type
+ORDER BY s.subject_name;
+
+-- ============================================================================
+-- Vendor Queries
+-- ============================================================================
+
+-- name: GetOrCreateVendorByName :one
+WITH inserted AS (
+    INSERT INTO vendor (id, vendor_name)
+    VALUES (uuidv7(), sqlc.arg(vendor_name))
+    ON CONFLICT (vendor_name) DO NOTHING
+    RETURNING id
+)
+SELECT id FROM inserted
+UNION ALL
+SELECT id FROM vendor
+WHERE vendor_name = sqlc.arg(vendor_name)
+  AND NOT EXISTS (SELECT 1 FROM inserted)
+LIMIT 1;
+
+-- name: GetVendorByID :one
+SELECT
+    id,
+    vendor_name,
+    description,
+    url
+FROM vendor
+WHERE id = sqlc.arg(id)
+LIMIT 1;
 
 -- ============================================================================
 -- Vendor Price Queries
 -- ============================================================================
 
 -- name: AddVendorPricesBatch :exec
-INSERT INTO vendor_prices (
-    book_id, vendor_name, price_cents,
-    condition, url, last_checked, is_current
+INSERT INTO vendor_price (
+    book_id, vendor_id, sample_date,
+    condition, url, price, currency
 )
 SELECT
-    $1::uuid,
-    unnest($2::text[]),
-    unnest($3::bigint[]),
-    unnest($4::text[]),
-    unnest($5::text[]),
-    unnest($6::timestamptz[]),
-    unnest($7::boolean[]);
+    sqlc.arg(book_id)::uuid,
+    unnest(sqlc.arg(vendor_id)::uuid[]),
+    unnest(sqlc.arg(sample_date)::timestamptz[]),
+    unnest(sqlc.arg(condition)::product_condition[]),
+    unnest(sqlc.arg(url)::text[]),
+    unnest(sqlc.arg(price)::bigint[]),
+    unnest(sqlc.arg(currency)::text[]);
 
 -- name: GetBookCurrentPrices :many
-SELECT
+WITH latest_prices AS (
+    SELECT p.*, ROW_NUMBER() OVER (
+        PARTITION BY vendor_id, book_id, condition, is_rental
+        ORDER BY sample_date DESC
+    ) AS rn
+    FROM vendor_price AS p
+)
+SELECT 
     id,
-    vendor_name,
-    price_cents,
+    sample_date,
+    vendor_id,
+    book_id,
+    edition_id,
     condition,
+    is_rental,
     url,
-    last_checked
-FROM vendor_prices
-WHERE book_id = $1 AND is_current = TRUE
-ORDER BY price_cents ASC, vendor_name ASC;
+    price,
+    currency
+FROM latest_prices WHERE book_id = sqlc.arg(book_id) AND rn = 1;
