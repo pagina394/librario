@@ -35,8 +35,10 @@ CREATE TABLE edition (
     oclc bigint UNIQUE,
 
     description_short text,
-    description_exerpt text,
+    description_excerpt text,
     description_full text,
+
+    page_count bigint,
 
     -- ISO 639-1 set 2 language code, null for books with no linguistic content
     lang varchar(2),
