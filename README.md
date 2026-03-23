@@ -11,12 +11,19 @@ API.](.assets/json-screenshot.png "Librario output")
 
 **Librario**, a play on the word *librarian*, is a simple book metadata
 aggregation API written in Go. It fetches information about books from
-multiple sources[^1], merges everything intelligently, and then saves it
-all to a PostgreSQL database for future lookups.
+multiple sources, merges everything intelligently, and then saves it all
+to a PostgreSQL database for future lookups.
 
-You can think of it as a data source, or a knowledgeable companion that
-can provide comprehensive book information for online booksellers,
-libraries, book-related startups, bookworms, and more.
+**The service currently supports:**
+
+- ISBNDB.
+- Google Books.
+- Hardcover.
+- Goodreads.
+
+You can think of **Librario** as a data source, or a knowledgeable
+companion that can provide comprehensive book information for online
+booksellers, libraries, book-related startups, bookworms, and more.
 
 Join the IRC channel at [#librario on
 irc.libera.chat](irc://irc.libera.chat/#librario) for end-user support
@@ -25,7 +32,8 @@ and development questions.
 > The API is unstable and doesn't have a tagged release yet. [We're
 > currently rewriting the
 > database](https://todo.sr.ht/~pagina394/librario/14), which will lead
-> to significant changes to the API. Use at your own risk.
+> to significant changes to the API. `trunk` won't compile until work on
+> the database layer is complete.
 
 ## Demo
 
@@ -40,6 +48,9 @@ curl \
   | jq .
 ```
 
+The demo is running on a single VPS and is likely to break at random
+times, so, obviously, don't rely on it.
+
 ## Installation
 
 ### From Source
@@ -49,12 +60,15 @@ First install the dependencies:
 - Go 1.26 or above.
 - make.
 - [scdoc](https://git.sr.ht/~sircmpwn/scdoc).
+- [libvips](https://github.com/libvips/libvips).
 
-Clone the repository, then compile and install:
+Clone the repository, switch to the latest tagged release, `v0.0.1`,
+then compile and install:
 
 ```bash
 git clone 'https://git.sr.ht/~pagina394/librario'
 cd 'librario'
+git checkout v0.0.1
 make
 sudo make install
 ```
@@ -94,8 +108,3 @@ differently.
 Please see the individual files for details and [the LICENSES
 directory](LICENSES/) for a full list of licenses used in this
 repository.
-
-[^1]: Currently ISBNDB, Google Books, Hardcover, and Goodreads.
-
-[^2]: The demo is running on a single VPS and is likely to break at
-    random times, so, obviously, don't rely on it.
