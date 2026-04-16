@@ -168,6 +168,19 @@ func (q *Queries) AddVendorPricesBatch(ctx context.Context, arg AddVendorPricesB
 	return err
 }
 
+const createBook = `-- name: CreateBook :one
+INSERT INTO book (id, hardcover_slug)
+    VALUES (uuidv7(), $1)
+    RETURNING id, hardcover_slug
+`
+
+func (q *Queries) CreateBook(ctx context.Context, hardcoverSlug pgtype.Text) (Book, error) {
+	row := q.db.QueryRow(ctx, createBook, hardcoverSlug)
+	var i Book
+	err := row.Scan(&i.ID, &i.HardcoverSlug)
+	return i, err
+}
+
 const createEdition = `-- name: CreateEdition :exec
 
 INSERT INTO edition (
@@ -261,6 +274,26 @@ WHERE id = $1
 func (q *Queries) DeleteBookLinksById(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, deleteBookLinksById, id)
 	return err
+}
+
+const getBookByID = `-- name: GetBookByID :one
+
+SELECT
+    id,
+    hardcover_slug
+FROM book
+WHERE id = $1
+LIMIT 1
+`
+
+// ============================================================================
+// Book Queries
+// ============================================================================
+func (q *Queries) GetBookByID(ctx context.Context, id pgtype.UUID) (Book, error) {
+	row := q.db.QueryRow(ctx, getBookByID, id)
+	var i Book
+	err := row.Scan(&i.ID, &i.HardcoverSlug)
+	return i, err
 }
 
 const getBookCollection = `-- name: GetBookCollection :many

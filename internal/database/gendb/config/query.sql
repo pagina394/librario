@@ -132,6 +132,23 @@ DELETE FROM book_link
 WHERE id = sqlc.arg(id);
 
 -- ============================================================================
+-- Book Queries
+-- ============================================================================
+
+-- name: GetBookByID :one
+SELECT
+    id,
+    hardcover_slug
+FROM book
+WHERE id = sqlc.arg(id)
+LIMIT 1;
+
+-- name: CreateBook :one
+INSERT INTO book (id, hardcover_slug)
+    VALUES (uuidv7(), sqlc.arg(hardcover_slug))
+    RETURNING id, hardcover_slug;
+
+-- ============================================================================
 -- Edition Queries
 -- ============================================================================
 

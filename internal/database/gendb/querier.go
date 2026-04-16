@@ -31,12 +31,17 @@ type Querier interface {
 	// Vendor Price Queries
 	// ============================================================================
 	AddVendorPricesBatch(ctx context.Context, arg AddVendorPricesBatchParams) error
+	CreateBook(ctx context.Context, hardcoverSlug pgtype.Text) (Book, error)
 	// ============================================================================
 	// Edition Queries
 	// ============================================================================
 	CreateEdition(ctx context.Context, arg CreateEditionParams) error
 	DeleteBookLinksByBook(ctx context.Context, bookID pgtype.UUID) error
 	DeleteBookLinksById(ctx context.Context, id pgtype.UUID) error
+	// ============================================================================
+	// Book Queries
+	// ============================================================================
+	GetBookByID(ctx context.Context, id pgtype.UUID) (Book, error)
 	GetBookCollection(ctx context.Context, bookID pgtype.UUID) ([]GetBookCollectionRow, error)
 	GetBookContentWarnings(ctx context.Context, bookID pgtype.UUID) ([]GetBookContentWarningsRow, error)
 	GetBookContributors(ctx context.Context, editionID pgtype.UUID) ([]GetBookContributorsRow, error)
