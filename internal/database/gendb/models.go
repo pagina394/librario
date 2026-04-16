@@ -281,29 +281,30 @@ type Contributor struct {
 }
 
 type Edition struct {
-	ID                pgtype.UUID        `json:"id"`
-	IngressDate       pgtype.Timestamptz `json:"ingressDate"`
-	BookID            pgtype.UUID        `json:"bookId"`
-	PublisherID       pgtype.UUID        `json:"publisherId"`
-	Title             string             `json:"title"`
-	Subtitle          pgtype.Text        `json:"subtitle"`
-	PublicationDate   pgtype.Timestamptz `json:"publicationDate"`
-	MediaType         NullMediaType      `json:"mediaType"`
-	Isbn              pgtype.Text        `json:"isbn"`
-	Asin              pgtype.Text        `json:"asin"`
-	Oclc              pgtype.Int8        `json:"oclc"`
-	DescriptionShort  pgtype.Text        `json:"descriptionShort"`
-	DescriptionExerpt pgtype.Text        `json:"descriptionExerpt"`
-	DescriptionFull   pgtype.Text        `json:"descriptionFull"`
-	Lang              pgtype.Text        `json:"lang"`
-	IsTranslation     pgtype.Bool        `json:"isTranslation"`
-	Country           pgtype.Text        `json:"country"`
-	Msrp              pgtype.Int8        `json:"msrp"`
-	MsrpCurrency      pgtype.Text        `json:"msrpCurrency"`
-	IsMature          pgtype.Bool        `json:"isMature"`
-	ReviewCount       pgtype.Int8        `json:"reviewCount"`
-	RatingCount       pgtype.Int8        `json:"ratingCount"`
-	RatingAverage     pgtype.Float4      `json:"ratingAverage"`
+	ID                 pgtype.UUID        `json:"id"`
+	IngressDate        pgtype.Timestamptz `json:"ingressDate"`
+	BookID             pgtype.UUID        `json:"bookId"`
+	PublisherID        pgtype.UUID        `json:"publisherId"`
+	Title              string             `json:"title"`
+	Subtitle           pgtype.Text        `json:"subtitle"`
+	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
+	MediaType          NullMediaType      `json:"mediaType"`
+	Isbn               pgtype.Text        `json:"isbn"`
+	Asin               pgtype.Text        `json:"asin"`
+	Oclc               pgtype.Int8        `json:"oclc"`
+	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
+	DescriptionExcerpt pgtype.Text        `json:"descriptionExcerpt"`
+	DescriptionFull    pgtype.Text        `json:"descriptionFull"`
+	PageCount          pgtype.Int8        `json:"pageCount"`
+	Lang               pgtype.Text        `json:"lang"`
+	IsTranslation      pgtype.Bool        `json:"isTranslation"`
+	Country            pgtype.Text        `json:"country"`
+	Msrp               pgtype.Int8        `json:"msrp"`
+	MsrpCurrency       pgtype.Text        `json:"msrpCurrency"`
+	IsMature           pgtype.Bool        `json:"isMature"`
+	ReviewCount        pgtype.Int8        `json:"reviewCount"`
+	RatingCount        pgtype.Int8        `json:"ratingCount"`
+	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
 }
 
 type Ingress struct {

@@ -173,7 +173,7 @@ const createEdition = `-- name: CreateEdition :exec
 INSERT INTO edition (
     id, book_id, publisher_id, title, subtitle,
     publication_date, media_type, isbn, asin, oclc,
-    description_short, description_exerpt, description_full,
+    description_short, description_excerpt, description_full,
     lang, is_translation, country,
     msrp, msrp_currency,
     is_mature, review_count, rating_count, rating_average
@@ -577,7 +577,7 @@ SELECT
     asin,
     oclc,
     description_short,
-    description_exerpt,
+    description_excerpt,
     description_full,
     lang,
     is_translation,
@@ -594,27 +594,27 @@ LIMIT 1
 `
 
 type GetEditionByIDRow struct {
-	BookID            pgtype.UUID        `json:"bookId"`
-	PublisherID       pgtype.UUID        `json:"publisherId"`
-	Title             string             `json:"title"`
-	Subtitle          pgtype.Text        `json:"subtitle"`
-	PublicationDate   pgtype.Timestamptz `json:"publicationDate"`
-	MediaType         NullMediaType      `json:"mediaType"`
-	Isbn              pgtype.Text        `json:"isbn"`
-	Asin              pgtype.Text        `json:"asin"`
-	Oclc              pgtype.Int8        `json:"oclc"`
-	DescriptionShort  pgtype.Text        `json:"descriptionShort"`
-	DescriptionExerpt pgtype.Text        `json:"descriptionExerpt"`
-	DescriptionFull   pgtype.Text        `json:"descriptionFull"`
-	Lang              pgtype.Text        `json:"lang"`
-	IsTranslation     pgtype.Bool        `json:"isTranslation"`
-	Country           pgtype.Text        `json:"country"`
-	Msrp              pgtype.Int8        `json:"msrp"`
-	MsrpCurrency      pgtype.Text        `json:"msrpCurrency"`
-	IsMature          pgtype.Bool        `json:"isMature"`
-	ReviewCount       pgtype.Int8        `json:"reviewCount"`
-	RatingCount       pgtype.Int8        `json:"ratingCount"`
-	RatingAverage     pgtype.Float4      `json:"ratingAverage"`
+	BookID             pgtype.UUID        `json:"bookId"`
+	PublisherID        pgtype.UUID        `json:"publisherId"`
+	Title              string             `json:"title"`
+	Subtitle           pgtype.Text        `json:"subtitle"`
+	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
+	MediaType          NullMediaType      `json:"mediaType"`
+	Isbn               pgtype.Text        `json:"isbn"`
+	Asin               pgtype.Text        `json:"asin"`
+	Oclc               pgtype.Int8        `json:"oclc"`
+	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
+	DescriptionExcerpt pgtype.Text        `json:"descriptionExcerpt"`
+	DescriptionFull    pgtype.Text        `json:"descriptionFull"`
+	Lang               pgtype.Text        `json:"lang"`
+	IsTranslation      pgtype.Bool        `json:"isTranslation"`
+	Country            pgtype.Text        `json:"country"`
+	Msrp               pgtype.Int8        `json:"msrp"`
+	MsrpCurrency       pgtype.Text        `json:"msrpCurrency"`
+	IsMature           pgtype.Bool        `json:"isMature"`
+	ReviewCount        pgtype.Int8        `json:"reviewCount"`
+	RatingCount        pgtype.Int8        `json:"ratingCount"`
+	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
 }
 
 func (q *Queries) GetEditionByID(ctx context.Context, editionID pgtype.UUID) (GetEditionByIDRow, error) {
@@ -631,7 +631,7 @@ func (q *Queries) GetEditionByID(ctx context.Context, editionID pgtype.UUID) (Ge
 		&i.Asin,
 		&i.Oclc,
 		&i.DescriptionShort,
-		&i.DescriptionExerpt,
+		&i.DescriptionExcerpt,
 		&i.DescriptionFull,
 		&i.Lang,
 		&i.IsTranslation,
@@ -658,7 +658,7 @@ SELECT
     asin,
     oclc,
     description_short,
-    description_exerpt,
+    description_excerpt,
     description_full,
     lang,
     is_translation,
@@ -675,27 +675,27 @@ LIMIT 1
 `
 
 type GetEditionByISBNRow struct {
-	BookID            pgtype.UUID        `json:"bookId"`
-	PublisherID       pgtype.UUID        `json:"publisherId"`
-	Title             string             `json:"title"`
-	Subtitle          pgtype.Text        `json:"subtitle"`
-	PublicationDate   pgtype.Timestamptz `json:"publicationDate"`
-	MediaType         NullMediaType      `json:"mediaType"`
-	Isbn              pgtype.Text        `json:"isbn"`
-	Asin              pgtype.Text        `json:"asin"`
-	Oclc              pgtype.Int8        `json:"oclc"`
-	DescriptionShort  pgtype.Text        `json:"descriptionShort"`
-	DescriptionExerpt pgtype.Text        `json:"descriptionExerpt"`
-	DescriptionFull   pgtype.Text        `json:"descriptionFull"`
-	Lang              pgtype.Text        `json:"lang"`
-	IsTranslation     pgtype.Bool        `json:"isTranslation"`
-	Country           pgtype.Text        `json:"country"`
-	Msrp              pgtype.Int8        `json:"msrp"`
-	MsrpCurrency      pgtype.Text        `json:"msrpCurrency"`
-	IsMature          pgtype.Bool        `json:"isMature"`
-	ReviewCount       pgtype.Int8        `json:"reviewCount"`
-	RatingCount       pgtype.Int8        `json:"ratingCount"`
-	RatingAverage     pgtype.Float4      `json:"ratingAverage"`
+	BookID             pgtype.UUID        `json:"bookId"`
+	PublisherID        pgtype.UUID        `json:"publisherId"`
+	Title              string             `json:"title"`
+	Subtitle           pgtype.Text        `json:"subtitle"`
+	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
+	MediaType          NullMediaType      `json:"mediaType"`
+	Isbn               pgtype.Text        `json:"isbn"`
+	Asin               pgtype.Text        `json:"asin"`
+	Oclc               pgtype.Int8        `json:"oclc"`
+	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
+	DescriptionExcerpt pgtype.Text        `json:"descriptionExcerpt"`
+	DescriptionFull    pgtype.Text        `json:"descriptionFull"`
+	Lang               pgtype.Text        `json:"lang"`
+	IsTranslation      pgtype.Bool        `json:"isTranslation"`
+	Country            pgtype.Text        `json:"country"`
+	Msrp               pgtype.Int8        `json:"msrp"`
+	MsrpCurrency       pgtype.Text        `json:"msrpCurrency"`
+	IsMature           pgtype.Bool        `json:"isMature"`
+	ReviewCount        pgtype.Int8        `json:"reviewCount"`
+	RatingCount        pgtype.Int8        `json:"ratingCount"`
+	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
 }
 
 func (q *Queries) GetEditionByISBN(ctx context.Context, isbn pgtype.Text) (GetEditionByISBNRow, error) {
@@ -712,7 +712,7 @@ func (q *Queries) GetEditionByISBN(ctx context.Context, isbn pgtype.Text) (GetEd
 		&i.Asin,
 		&i.Oclc,
 		&i.DescriptionShort,
-		&i.DescriptionExerpt,
+		&i.DescriptionExcerpt,
 		&i.DescriptionFull,
 		&i.Lang,
 		&i.IsTranslation,
@@ -998,7 +998,7 @@ UPDATE edition SET
     asin = $8,
     oclc = $9,
     description_short = $10,
-    description_exerpt = $11,
+    description_excerpt = $11,
     description_full = $12,
     lang = $13,
     is_translation = $14,
