@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 type Querier interface {
@@ -50,7 +51,7 @@ type Querier interface {
 	GetBookLinks(ctx context.Context, bookLink pgtype.UUID) ([]GetBookLinksRow, error)
 	GetBookMoods(ctx context.Context, bookID pgtype.UUID) ([]GetBookMoodsRow, error)
 	GetEditionByID(ctx context.Context, editionID pgtype.UUID) (GetEditionByIDRow, error)
-	GetEditionByISBN(ctx context.Context, isbn pgtype.Text) (GetEditionByISBNRow, error)
+	GetEditionByISBN(ctx context.Context, isbn identifier.ISBN) (GetEditionByISBNRow, error)
 	// ============================================================================
 	// Collection Queries
 	// ============================================================================

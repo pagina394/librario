@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package isbn
+package identifier
 
 import "fmt"
 
@@ -15,18 +15,16 @@ const (
 )
 
 // StoragePath returns a 3-level directory path based on the FNV-1a hash of the
-// given ISBN.
+// given identifier.
 //
 // The returned path format is "aa/bb/cc" where each segment is a 2-character
 // hexadecimal string derived from the ISBN's hash, which should provide
 // excellent distribution even with millions of books.
-func StoragePath(isbn string) string {
-	isbn = Normalize(isbn)
-
+func (i ISBN) StoragePath() string {
 	hash := fnvaOffset64
 
-	for i := range len(isbn) {
-		hash ^= uint64(isbn[i])
+	for j := range len(i) {
+		hash ^= uint64(i[j])
 		hash *= fnvaPrime64
 	}
 

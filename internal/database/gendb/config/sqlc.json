@@ -37,6 +37,13 @@
             {
               "db_type": "timestamptz",
               "go_type": "time.Time"
+            },
+            {
+              "column": "edition.isbn",
+              "go_type": {
+                "import": "go.pagina394.com/librario/internal/identifier",
+                "type": "ISBN"
+              }
             }
           ]
         }

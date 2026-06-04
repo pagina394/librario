@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 const addBookCollectionBatch = `-- name: AddBookCollectionBatch :exec
@@ -208,7 +209,7 @@ type CreateEditionParams struct {
 	Subtitle           pgtype.Text        `json:"subtitle"`
 	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
 	MediaType          NullMediaType      `json:"mediaType"`
-	Isbn               pgtype.Text        `json:"isbn"`
+	Isbn               identifier.ISBN    `json:"isbn"`
 	Asin               pgtype.Text        `json:"asin"`
 	Oclc               pgtype.Int8        `json:"oclc"`
 	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
@@ -633,7 +634,7 @@ type GetEditionByIDRow struct {
 	Subtitle           pgtype.Text        `json:"subtitle"`
 	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
 	MediaType          NullMediaType      `json:"mediaType"`
-	Isbn               pgtype.Text        `json:"isbn"`
+	Isbn               identifier.ISBN    `json:"isbn"`
 	Asin               pgtype.Text        `json:"asin"`
 	Oclc               pgtype.Int8        `json:"oclc"`
 	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
@@ -714,7 +715,7 @@ type GetEditionByISBNRow struct {
 	Subtitle           pgtype.Text        `json:"subtitle"`
 	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
 	MediaType          NullMediaType      `json:"mediaType"`
-	Isbn               pgtype.Text        `json:"isbn"`
+	Isbn               identifier.ISBN    `json:"isbn"`
 	Asin               pgtype.Text        `json:"asin"`
 	Oclc               pgtype.Int8        `json:"oclc"`
 	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
@@ -731,7 +732,7 @@ type GetEditionByISBNRow struct {
 	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
 }
 
-func (q *Queries) GetEditionByISBN(ctx context.Context, isbn pgtype.Text) (GetEditionByISBNRow, error) {
+func (q *Queries) GetEditionByISBN(ctx context.Context, isbn identifier.ISBN) (GetEditionByISBNRow, error) {
 	row := q.db.QueryRow(ctx, getEditionByISBN, isbn)
 	var i GetEditionByISBNRow
 	err := row.Scan(
@@ -1052,7 +1053,7 @@ type UdateEditionParams struct {
 	Subtitle           pgtype.Text        `json:"subtitle"`
 	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
 	MediaType          NullMediaType      `json:"mediaType"`
-	Isbn               pgtype.Text        `json:"isbn"`
+	Isbn               identifier.ISBN    `json:"isbn"`
 	Asin               pgtype.Text        `json:"asin"`
 	Oclc               pgtype.Int8        `json:"oclc"`
 	DescriptionShort   pgtype.Text        `json:"descriptionShort"`

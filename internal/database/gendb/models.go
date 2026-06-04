@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 type ContributorRole string
@@ -289,7 +290,7 @@ type Edition struct {
 	Subtitle           pgtype.Text        `json:"subtitle"`
 	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
 	MediaType          NullMediaType      `json:"mediaType"`
-	Isbn               pgtype.Text        `json:"isbn"`
+	Isbn               identifier.ISBN    `json:"isbn"`
 	Asin               pgtype.Text        `json:"asin"`
 	Oclc               pgtype.Int8        `json:"oclc"`
 	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
