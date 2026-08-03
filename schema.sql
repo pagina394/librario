@@ -13,7 +13,10 @@ CREATE TYPE media_type AS ENUM (
 CREATE TABLE book (
     id uuid PRIMARY KEY,
     -- Hardcover API slug, if known
-    hardcover_slug text UNIQUE
+    hardcover_slug text UNIQUE,
+    review_count bigint,
+    rating_count bigint,
+    rating_average real
 );
 
 CREATE TABLE publisher (
@@ -23,16 +26,23 @@ CREATE TABLE publisher (
     url text
 );
 
+CREATE TYPE date_precision AS ENUM (
+	'Y',
+	'YM',
+	'YMD'
+);
+
 CREATE TABLE edition (
     id uuid PRIMARY KEY,
     ingress_date timestamp with time zone NOT NULL DEFAULT now(),
 
     book_id uuid NOT NULL REFERENCES book (id),
-    publisher_id uuid NOT NULL REFERENCES publisher (id),
+    publisher_id uuid REFERENCES publisher (id),
 
     title text NOT NULL,
     subtitle text,
-    publication_date timestamp with time zone NOT NULL,
+    publication_date date,
+    publication_date_precision date_precision,
     media_type media_type,
     isbn varchar(13) UNIQUE,
     asin varchar(10) UNIQUE,
@@ -44,8 +54,8 @@ CREATE TABLE edition (
 
     page_count bigint,
 
-    -- ISO 639-1 set 2 language code, null for books with no linguistic content
-    lang varchar(2),
+    -- ISO 639-3 language code, null for books with no linguistic content
+    lang varchar(3),
     is_translation boolean,
 
     -- ISO 3166 alpha-2 country code, null for worldwide release/unknown
@@ -59,7 +69,9 @@ CREATE TABLE edition (
     is_mature boolean,
     review_count bigint,
     rating_count bigint,
-    rating_average real
+    rating_average real,
+
+	CHECK ((publication_date IS NULL) = (publication_date_precision IS NULL))
 );
 
 CREATE INDEX edition_title_ix ON edition (title);
@@ -81,7 +93,7 @@ CREATE TYPE contributor_role AS ENUM (
     'AUTHOR',
     'EDITOR',
     'TRANSLATOR',
-    'ARITST',
+    'ARTIST',
     'OTHER',
     'UNKNOWN'
 );
@@ -93,7 +105,7 @@ CREATE TABLE contributor (
 
 CREATE INDEX contributor_name_ix ON contributor (contributor_name);
 
-CREATE TABLE book_contributor (
+CREATE TABLE edition_contributor (
     id uuid PRIMARY KEY,
 
     contributor_id uuid REFERENCES contributor (id) NOT NULL,
@@ -102,6 +114,9 @@ CREATE TABLE book_contributor (
 
     order_index bigint NOT NULL DEFAULT 0
 );
+
+CREATE UNIQUE INDEX edition_contributor_index ON
+edition_contributor (contributor_id, contributor_role, edition_id);
 
 CREATE TYPE subject_type AS ENUM (
     'GENRE',
@@ -115,12 +130,18 @@ CREATE TABLE subject (
     subject_name text NOT NULL
 );
 
+CREATE UNIQUE INDEX subject_index ON
+subject (subject_type, subject_name);
+
 CREATE TABLE book_subject (
     id uuid PRIMARY KEY,
 
     book_id uuid NOT NULL REFERENCES book (id),
     subject_id uuid NOT NULL REFERENCES subject (id)
 );
+
+CREATE UNIQUE INDEX book_subject_index ON
+book_subject (book_id, subject_id);
 
 -- A collection of related books, e.g. a trilogy
 CREATE TABLE collection (
@@ -138,7 +159,7 @@ CREATE TABLE book_collection (
     collection_index bigint
 );
 
-CREATE UNIQUE INDEX bool_collection_index ON
+CREATE UNIQUE INDEX book_collection_index ON
 book_collection (collection_id, collection_index);
 
 -- Vendor from which users can purchase books
