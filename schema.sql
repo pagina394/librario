@@ -3,11 +3,11 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 CREATE TYPE media_type AS ENUM (
-    'PAPERBACK',
-    'HARDCOVER',
-    'MAGAZINE',
-    'EBOOK',
-    'AUDIOBOOK'
+    'Paperback',
+    'Hardcover',
+    'Magazine',
+    'Ebook',
+    'Audiobook'
 );
 
 CREATE TABLE book (
@@ -27,9 +27,9 @@ CREATE TABLE publisher (
 );
 
 CREATE TYPE date_precision AS ENUM (
-	'Y',
-	'YM',
-	'YMD'
+    'Y',
+    'YM',
+    'YMD'
 );
 
 CREATE TABLE edition (
@@ -38,6 +38,9 @@ CREATE TABLE edition (
 
     book_id uuid NOT NULL REFERENCES book (id),
     publisher_id uuid REFERENCES publisher (id),
+
+    -- Name of the specific edition, e.g "2nd Edition"
+    edition_name text,
 
     title text NOT NULL,
     subtitle text,
@@ -71,7 +74,7 @@ CREATE TABLE edition (
     rating_count bigint,
     rating_average real,
 
-	CHECK ((publication_date IS NULL) = (publication_date_precision IS NULL))
+    CHECK ((publication_date IS NULL) = (publication_date_precision IS NULL))
 );
 
 CREATE INDEX edition_title_ix ON edition (title);
@@ -90,12 +93,12 @@ CREATE TABLE book_link (
 );
 
 CREATE TYPE contributor_role AS ENUM (
-    'AUTHOR',
-    'EDITOR',
-    'TRANSLATOR',
-    'ARTIST',
-    'OTHER',
-    'UNKNOWN'
+    'Author',
+    'Editor',
+    'Translator',
+    'Artist',
+    'Other',
+    'Unknown'
 );
 
 CREATE TABLE contributor (
@@ -119,9 +122,9 @@ CREATE UNIQUE INDEX edition_contributor_index ON
 edition_contributor (contributor_id, contributor_role, edition_id);
 
 CREATE TYPE subject_type AS ENUM (
-    'GENRE',
-    'CONTENT_WARNING',
-    'MOOD'
+    'Genre',
+    'ContentWarning',
+    'Mood'
 );
 
 CREATE TABLE subject (
@@ -156,7 +159,7 @@ CREATE TABLE book_collection (
     id uuid PRIMARY KEY,
     book_id uuid NOT NULL REFERENCES book (id),
     collection_id uuid NOT NULL REFERENCES collection (id),
-    collection_index bigint
+    collection_index double precision
 );
 
 CREATE UNIQUE INDEX book_collection_index ON
@@ -173,9 +176,9 @@ CREATE TABLE vendor (
 CREATE INDEX vendor_name_ix ON vendor (vendor_name);
 
 CREATE TYPE product_condition AS ENUM (
-    'NEW',
-    'USED',
-    'REFURBISHED'
+    'New',
+    'Used',
+    'Refurbished'
 );
 
 -- Sample of a price from a given vendor at a given moment for a given book
@@ -200,12 +203,12 @@ CREATE TABLE vendor_price (
 );
 
 CREATE TYPE extractor AS ENUM (
-    'GOOGLE_BOOKS',
-    'ISBNDB',
-    'HARDCOVER',
-    'OPEN_LIBRARY',
-    'GOODREADS',
-    'ANNAS_ARCHIVE'
+    'GoogleBooks',
+    'ISBNdb',
+    'Hardcover',
+    'OpenLibrary',
+    'Goodreads',
+    'AnnasArchive'
 );
 
 -- Record of each retrieval of book information from an upstream source
