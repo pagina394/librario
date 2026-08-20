@@ -7,7 +7,7 @@ package gendb
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 	"go.pagina394.com/librario/internal/identifier"
 )
 
@@ -16,10 +16,6 @@ type Querier interface {
 	// Book Collection Queries
 	// ============================================================================
 	AddBookCollectionBatch(ctx context.Context, arg AddBookCollectionBatchParams) error
-	// -- ============================================================================
-	// -- Book Contributor Queries
-	// -- ============================================================================
-	AddBookContributorsBatch(ctx context.Context, arg AddBookContributorsBatchParams) error
 	// ============================================================================
 	// Book Link Queries
 	// ============================================================================
@@ -29,29 +25,33 @@ type Querier interface {
 	// ============================================================================
 	AddBookSubjectsBatch(ctx context.Context, arg AddBookSubjectsBatchParams) error
 	// ============================================================================
+	// Edition Contributor Queries
+	// ============================================================================
+	AddEditionContributorsBatch(ctx context.Context, arg AddEditionContributorsBatchParams) error
+	// ============================================================================
 	// Vendor Price Queries
 	// ============================================================================
 	AddVendorPricesBatch(ctx context.Context, arg AddVendorPricesBatchParams) error
-	CreateBook(ctx context.Context, hardcoverSlug pgtype.Text) (Book, error)
+	CreateBook(ctx context.Context) (uuid.UUID, error)
 	// ============================================================================
 	// Edition Queries
 	// ============================================================================
 	CreateEdition(ctx context.Context, arg CreateEditionParams) error
-	DeleteBookLinksByBook(ctx context.Context, bookID pgtype.UUID) error
-	DeleteBookLinksById(ctx context.Context, id pgtype.UUID) error
+	DeleteBookLinksByBook(ctx context.Context, bookID uuid.UUID) error
+	DeleteBookLinksById(ctx context.Context, id uuid.UUID) error
 	// ============================================================================
 	// Book Queries
 	// ============================================================================
-	GetBookByID(ctx context.Context, id pgtype.UUID) (Book, error)
-	GetBookCollection(ctx context.Context, bookID pgtype.UUID) ([]GetBookCollectionRow, error)
-	GetBookContentWarnings(ctx context.Context, bookID pgtype.UUID) ([]GetBookContentWarningsRow, error)
-	GetBookContributors(ctx context.Context, editionID pgtype.UUID) ([]GetBookContributorsRow, error)
-	GetBookCurrentPrices(ctx context.Context, bookID pgtype.UUID) ([]GetBookCurrentPricesRow, error)
-	GetBookGenres(ctx context.Context, bookID pgtype.UUID) ([]GetBookGenresRow, error)
-	GetBookLinks(ctx context.Context, bookLink pgtype.UUID) ([]GetBookLinksRow, error)
-	GetBookMoods(ctx context.Context, bookID pgtype.UUID) ([]GetBookMoodsRow, error)
-	GetEditionByID(ctx context.Context, editionID pgtype.UUID) (GetEditionByIDRow, error)
-	GetEditionByISBN(ctx context.Context, isbn identifier.ISBN) (GetEditionByISBNRow, error)
+	GetBookByID(ctx context.Context, id uuid.UUID) (GetBookByIDRow, error)
+	GetBookCollection(ctx context.Context, bookID uuid.UUID) ([]GetBookCollectionRow, error)
+	GetBookContentWarnings(ctx context.Context, bookID uuid.UUID) ([]GetBookContentWarningsRow, error)
+	GetBookCurrentPrices(ctx context.Context, bookID uuid.UUID) ([]GetBookCurrentPricesRow, error)
+	GetBookGenres(ctx context.Context, bookID uuid.UUID) ([]GetBookGenresRow, error)
+	GetBookLinks(ctx context.Context, bookID uuid.UUID) ([]GetBookLinksRow, error)
+	GetBookMoods(ctx context.Context, bookID uuid.UUID) ([]GetBookMoodsRow, error)
+	GetEditionByID(ctx context.Context, editionID uuid.UUID) (Edition, error)
+	GetEditionByISBN(ctx context.Context, isbn identifier.ISBN) (Edition, error)
+	GetEditionContributors(ctx context.Context, editionID uuid.UUID) ([]GetEditionContributorsRow, error)
 	// ============================================================================
 	// Collection Queries
 	// ============================================================================
@@ -63,7 +63,7 @@ type Querier interface {
 	// ============================================================================
 	// Publisher Queries
 	// ============================================================================
-	GetOrCreatePublisherByName(ctx context.Context, publisherName string) (pgtype.UUID, error)
+	GetOrCreatePublisherByName(ctx context.Context, publisherName string) (uuid.UUID, error)
 	// ============================================================================
 	// Subject Queries
 	// ============================================================================
@@ -71,10 +71,12 @@ type Querier interface {
 	// ============================================================================
 	// Vendor Queries
 	// ============================================================================
-	GetOrCreateVendorByName(ctx context.Context, vendorName string) (pgtype.UUID, error)
-	GetPublisherByID(ctx context.Context, id pgtype.UUID) (Publisher, error)
-	GetVendorByID(ctx context.Context, id pgtype.UUID) (Vendor, error)
+	GetOrCreateVendorByName(ctx context.Context, vendorName string) (uuid.UUID, error)
+	GetOrCreateVendorsByNames(ctx context.Context, vendorNames []string) ([]GetOrCreateVendorsByNamesRow, error)
+	GetPublisherByID(ctx context.Context, id uuid.UUID) (Publisher, error)
+	GetVendorByID(ctx context.Context, id uuid.UUID) (Vendor, error)
 	UdateEdition(ctx context.Context, arg UdateEditionParams) error
+	UpsertEdition(ctx context.Context, arg UpsertEditionParams) (Edition, error)
 }
 
 var _ Querier = (*Queries)(nil)

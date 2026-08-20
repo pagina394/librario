@@ -21,6 +21,7 @@
           "emit_json_tags": true,
           "emit_prepared_queries": true,
           "emit_interface": true,
+          "emit_enum_valid_method": true,
           "emit_exact_table_names": false,
           "emit_empty_slices": true,
           "json_tags_case_style": "camel",
@@ -31,12 +32,34 @@
               "nullable": true,
               "go_type": {
                 "import": "github.com/google/uuid",
+                "type": "NullUUID"
+              }
+            },
+            {
+              "db_type": "uuid",
+              "go_type": {
+                "import": "github.com/google/uuid",
                 "type": "UUID"
               }
             },
             {
               "db_type": "timestamptz",
-              "go_type": "time.Time"
+              "go_type": {
+                "type": "time.Time"
+              }
+            },
+            {
+              "db_type": "pg_catalog.timestamptz",
+              "go_type": {
+                "type": "time.Time"
+              }
+            },
+            {
+              "db_type": "product_condition",
+              "nullable": false,
+              "go_type": {
+                "type": "NullProductCondition"
+              }
             },
             {
               "column": "edition.isbn",

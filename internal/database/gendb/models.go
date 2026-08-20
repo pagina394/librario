@@ -7,6 +7,7 @@ package gendb
 import (
 	"database/sql/driver"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,12 +17,12 @@ import (
 type ContributorRole string
 
 const (
-	ContributorRoleAUTHOR     ContributorRole = "AUTHOR"
-	ContributorRoleEDITOR     ContributorRole = "EDITOR"
-	ContributorRoleTRANSLATOR ContributorRole = "TRANSLATOR"
-	ContributorRoleARITST     ContributorRole = "ARITST"
-	ContributorRoleOTHER      ContributorRole = "OTHER"
-	ContributorRoleUNKNOWN    ContributorRole = "UNKNOWN"
+	ContributorRoleAuthor     ContributorRole = "Author"
+	ContributorRoleEditor     ContributorRole = "Editor"
+	ContributorRoleTranslator ContributorRole = "Translator"
+	ContributorRoleArtist     ContributorRole = "Artist"
+	ContributorRoleOther      ContributorRole = "Other"
+	ContributorRoleUnknown    ContributorRole = "Unknown"
 )
 
 func (e *ContributorRole) Scan(src interface{}) error {
@@ -59,15 +60,81 @@ func (ns NullContributorRole) Value() (driver.Value, error) {
 	return string(ns.ContributorRole), nil
 }
 
+func (e ContributorRole) Valid() bool {
+	switch e {
+	case ContributorRoleAuthor,
+		ContributorRoleEditor,
+		ContributorRoleTranslator,
+		ContributorRoleArtist,
+		ContributorRoleOther,
+		ContributorRoleUnknown:
+		return true
+	}
+	return false
+}
+
+type DatePrecision string
+
+const (
+	DatePrecisionY   DatePrecision = "Y"
+	DatePrecisionYM  DatePrecision = "YM"
+	DatePrecisionYMD DatePrecision = "YMD"
+)
+
+func (e *DatePrecision) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = DatePrecision(s)
+	case string:
+		*e = DatePrecision(s)
+	default:
+		return fmt.Errorf("unsupported scan type for DatePrecision: %T", src)
+	}
+	return nil
+}
+
+type NullDatePrecision struct {
+	DatePrecision DatePrecision `json:"datePrecision"`
+	Valid         bool          `json:"valid"` // Valid is true if DatePrecision is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullDatePrecision) Scan(value interface{}) error {
+	if value == nil {
+		ns.DatePrecision, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.DatePrecision.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullDatePrecision) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.DatePrecision), nil
+}
+
+func (e DatePrecision) Valid() bool {
+	switch e {
+	case DatePrecisionY,
+		DatePrecisionYM,
+		DatePrecisionYMD:
+		return true
+	}
+	return false
+}
+
 type Extractor string
 
 const (
-	ExtractorGOOGLEBOOKS  Extractor = "GOOGLE_BOOKS"
-	ExtractorISBNDB       Extractor = "ISBNDB"
-	ExtractorHARDCOVER    Extractor = "HARDCOVER"
-	ExtractorOPENLIBRARY  Extractor = "OPEN_LIBRARY"
-	ExtractorGOODREADS    Extractor = "GOODREADS"
-	ExtractorANNASARCHIVE Extractor = "ANNAS_ARCHIVE"
+	ExtractorGoogleBooks  Extractor = "GoogleBooks"
+	ExtractorISBNdb       Extractor = "ISBNdb"
+	ExtractorHardcover    Extractor = "Hardcover"
+	ExtractorOpenLibrary  Extractor = "OpenLibrary"
+	ExtractorGoodreads    Extractor = "Goodreads"
+	ExtractorAnnasArchive Extractor = "AnnasArchive"
 )
 
 func (e *Extractor) Scan(src interface{}) error {
@@ -105,14 +172,27 @@ func (ns NullExtractor) Value() (driver.Value, error) {
 	return string(ns.Extractor), nil
 }
 
+func (e Extractor) Valid() bool {
+	switch e {
+	case ExtractorGoogleBooks,
+		ExtractorISBNdb,
+		ExtractorHardcover,
+		ExtractorOpenLibrary,
+		ExtractorGoodreads,
+		ExtractorAnnasArchive:
+		return true
+	}
+	return false
+}
+
 type MediaType string
 
 const (
-	MediaTypePAPERBACK MediaType = "PAPERBACK"
-	MediaTypeHARDCOVER MediaType = "HARDCOVER"
-	MediaTypeMAGAZINE  MediaType = "MAGAZINE"
-	MediaTypeEBOOK     MediaType = "EBOOK"
-	MediaTypeAUDIOBOOK MediaType = "AUDIOBOOK"
+	MediaTypePaperback MediaType = "Paperback"
+	MediaTypeHardcover MediaType = "Hardcover"
+	MediaTypeMagazine  MediaType = "Magazine"
+	MediaTypeEbook     MediaType = "Ebook"
+	MediaTypeAudiobook MediaType = "Audiobook"
 )
 
 func (e *MediaType) Scan(src interface{}) error {
@@ -150,12 +230,24 @@ func (ns NullMediaType) Value() (driver.Value, error) {
 	return string(ns.MediaType), nil
 }
 
+func (e MediaType) Valid() bool {
+	switch e {
+	case MediaTypePaperback,
+		MediaTypeHardcover,
+		MediaTypeMagazine,
+		MediaTypeEbook,
+		MediaTypeAudiobook:
+		return true
+	}
+	return false
+}
+
 type ProductCondition string
 
 const (
-	ProductConditionNEW         ProductCondition = "NEW"
-	ProductConditionUSED        ProductCondition = "USED"
-	ProductConditionREFURBISHED ProductCondition = "REFURBISHED"
+	ProductConditionNew         ProductCondition = "New"
+	ProductConditionUsed        ProductCondition = "Used"
+	ProductConditionRefurbished ProductCondition = "Refurbished"
 )
 
 func (e *ProductCondition) Scan(src interface{}) error {
@@ -193,12 +285,22 @@ func (ns NullProductCondition) Value() (driver.Value, error) {
 	return string(ns.ProductCondition), nil
 }
 
+func (e ProductCondition) Valid() bool {
+	switch e {
+	case ProductConditionNew,
+		ProductConditionUsed,
+		ProductConditionRefurbished:
+		return true
+	}
+	return false
+}
+
 type SubjectType string
 
 const (
-	SubjectTypeGENRE          SubjectType = "GENRE"
-	SubjectTypeCONTENTWARNING SubjectType = "CONTENT_WARNING"
-	SubjectTypeMOOD           SubjectType = "MOOD"
+	SubjectTypeGenre          SubjectType = "Genre"
+	SubjectTypeContentWarning SubjectType = "ContentWarning"
+	SubjectTypeMood           SubjectType = "Mood"
 )
 
 func (e *SubjectType) Scan(src interface{}) error {
@@ -236,113 +338,128 @@ func (ns NullSubjectType) Value() (driver.Value, error) {
 	return string(ns.SubjectType), nil
 }
 
+func (e SubjectType) Valid() bool {
+	switch e {
+	case SubjectTypeGenre,
+		SubjectTypeContentWarning,
+		SubjectTypeMood:
+		return true
+	}
+	return false
+}
+
 type Book struct {
-	ID            pgtype.UUID `json:"id"`
-	HardcoverSlug pgtype.Text `json:"hardcoverSlug"`
+	ID            uuid.UUID     `json:"id"`
+	HardcoverSlug pgtype.Text   `json:"hardcoverSlug"`
+	ReviewCount   pgtype.Int8   `json:"reviewCount"`
+	RatingCount   pgtype.Int8   `json:"ratingCount"`
+	RatingAverage pgtype.Float4 `json:"ratingAverage"`
 }
 
 type BookCollection struct {
-	ID              pgtype.UUID `json:"id"`
-	BookID          pgtype.UUID `json:"bookId"`
-	CollectionID    pgtype.UUID `json:"collectionId"`
-	CollectionIndex pgtype.Int8 `json:"collectionIndex"`
-}
-
-type BookContributor struct {
-	ID              pgtype.UUID     `json:"id"`
-	ContributorID   pgtype.UUID     `json:"contributorId"`
-	ContributorRole ContributorRole `json:"contributorRole"`
-	EditionID       pgtype.UUID     `json:"editionId"`
-	OrderIndex      int64           `json:"orderIndex"`
+	ID              uuid.UUID     `json:"id"`
+	BookID          uuid.UUID     `json:"bookId"`
+	CollectionID    uuid.UUID     `json:"collectionId"`
+	CollectionIndex pgtype.Float8 `json:"collectionIndex"`
 }
 
 type BookLink struct {
-	ID        pgtype.UUID `json:"id"`
-	BookID    pgtype.UUID `json:"bookId"`
-	EditionID uuid.UUID   `json:"editionId"`
-	Title     string      `json:"title"`
-	Url       string      `json:"url"`
+	ID        uuid.UUID     `json:"id"`
+	BookID    uuid.UUID     `json:"bookId"`
+	EditionID uuid.NullUUID `json:"editionId"`
+	Title     string        `json:"title"`
+	Url       string        `json:"url"`
 }
 
 type BookSubject struct {
-	ID        pgtype.UUID `json:"id"`
-	BookID    pgtype.UUID `json:"bookId"`
-	SubjectID pgtype.UUID `json:"subjectId"`
+	ID        uuid.UUID `json:"id"`
+	BookID    uuid.UUID `json:"bookId"`
+	SubjectID uuid.UUID `json:"subjectId"`
 }
 
 type Collection struct {
-	ID             pgtype.UUID `json:"id"`
-	CollectionName string      `json:"collectionName"`
-	Complete       bool        `json:"complete"`
+	ID             uuid.UUID `json:"id"`
+	CollectionName string    `json:"collectionName"`
+	Complete       bool      `json:"complete"`
 }
 
 type Contributor struct {
-	ID              pgtype.UUID `json:"id"`
-	ContributorName string      `json:"contributorName"`
+	ID              uuid.UUID `json:"id"`
+	ContributorName string    `json:"contributorName"`
 }
 
 type Edition struct {
-	ID                 pgtype.UUID        `json:"id"`
-	IngressDate        pgtype.Timestamptz `json:"ingressDate"`
-	BookID             pgtype.UUID        `json:"bookId"`
-	PublisherID        pgtype.UUID        `json:"publisherId"`
-	Title              string             `json:"title"`
-	Subtitle           pgtype.Text        `json:"subtitle"`
-	PublicationDate    pgtype.Timestamptz `json:"publicationDate"`
-	MediaType          NullMediaType      `json:"mediaType"`
-	Isbn               identifier.ISBN    `json:"isbn"`
-	Asin               pgtype.Text        `json:"asin"`
-	Oclc               pgtype.Int8        `json:"oclc"`
-	DescriptionShort   pgtype.Text        `json:"descriptionShort"`
-	DescriptionExcerpt pgtype.Text        `json:"descriptionExcerpt"`
-	DescriptionFull    pgtype.Text        `json:"descriptionFull"`
-	PageCount          pgtype.Int8        `json:"pageCount"`
-	Lang               pgtype.Text        `json:"lang"`
-	IsTranslation      pgtype.Bool        `json:"isTranslation"`
-	Country            pgtype.Text        `json:"country"`
-	Msrp               pgtype.Int8        `json:"msrp"`
-	MsrpCurrency       pgtype.Text        `json:"msrpCurrency"`
-	IsMature           pgtype.Bool        `json:"isMature"`
-	ReviewCount        pgtype.Int8        `json:"reviewCount"`
-	RatingCount        pgtype.Int8        `json:"ratingCount"`
-	RatingAverage      pgtype.Float4      `json:"ratingAverage"`
+	ID                       uuid.UUID         `json:"id"`
+	IngressDate              time.Time         `json:"ingressDate"`
+	BookID                   uuid.UUID         `json:"bookId"`
+	PublisherID              uuid.NullUUID     `json:"publisherId"`
+	EditionName              pgtype.Text       `json:"editionName"`
+	Title                    string            `json:"title"`
+	Subtitle                 pgtype.Text       `json:"subtitle"`
+	PublicationDate          pgtype.Date       `json:"publicationDate"`
+	PublicationDatePrecision NullDatePrecision `json:"publicationDatePrecision"`
+	MediaType                NullMediaType     `json:"mediaType"`
+	Isbn                     identifier.ISBN   `json:"isbn"`
+	Asin                     pgtype.Text       `json:"asin"`
+	Oclc                     pgtype.Int8       `json:"oclc"`
+	DescriptionShort         pgtype.Text       `json:"descriptionShort"`
+	DescriptionExcerpt       pgtype.Text       `json:"descriptionExcerpt"`
+	DescriptionFull          pgtype.Text       `json:"descriptionFull"`
+	PageCount                pgtype.Int8       `json:"pageCount"`
+	Lang                     pgtype.Text       `json:"lang"`
+	IsTranslation            pgtype.Bool       `json:"isTranslation"`
+	Country                  pgtype.Text       `json:"country"`
+	Msrp                     pgtype.Int8       `json:"msrp"`
+	MsrpCurrency             pgtype.Text       `json:"msrpCurrency"`
+	IsMature                 pgtype.Bool       `json:"isMature"`
+	ReviewCount              pgtype.Int8       `json:"reviewCount"`
+	RatingCount              pgtype.Int8       `json:"ratingCount"`
+	RatingAverage            pgtype.Float4     `json:"ratingAverage"`
+}
+
+type EditionContributor struct {
+	ID              uuid.UUID       `json:"id"`
+	ContributorID   uuid.UUID       `json:"contributorId"`
+	ContributorRole ContributorRole `json:"contributorRole"`
+	EditionID       uuid.UUID       `json:"editionId"`
+	OrderIndex      int64           `json:"orderIndex"`
 }
 
 type Ingress struct {
-	ID          pgtype.UUID        `json:"id"`
-	IngressDate pgtype.Timestamptz `json:"ingressDate"`
-	Extractor   Extractor          `json:"extractor"`
-	Payload     []byte             `json:"payload"`
-	BookID      pgtype.UUID        `json:"bookId"`
-	EditionID   uuid.UUID          `json:"editionId"`
+	ID          uuid.UUID     `json:"id"`
+	IngressDate time.Time     `json:"ingressDate"`
+	Extractor   Extractor     `json:"extractor"`
+	Payload     []byte        `json:"payload"`
+	BookID      uuid.UUID     `json:"bookId"`
+	EditionID   uuid.NullUUID `json:"editionId"`
 }
 
 type Publisher struct {
-	ID            pgtype.UUID `json:"id"`
+	ID            uuid.UUID   `json:"id"`
 	PublisherName string      `json:"publisherName"`
 	Description   pgtype.Text `json:"description"`
 	Url           pgtype.Text `json:"url"`
 }
 
 type Subject struct {
-	ID          pgtype.UUID `json:"id"`
+	ID          uuid.UUID   `json:"id"`
 	SubjectType SubjectType `json:"subjectType"`
 	SubjectName string      `json:"subjectName"`
 }
 
 type Vendor struct {
-	ID          pgtype.UUID `json:"id"`
+	ID          uuid.UUID   `json:"id"`
 	VendorName  string      `json:"vendorName"`
 	Description pgtype.Text `json:"description"`
 	Url         pgtype.Text `json:"url"`
 }
 
 type VendorPrice struct {
-	ID         pgtype.UUID          `json:"id"`
-	SampleDate pgtype.Timestamptz   `json:"sampleDate"`
-	VendorID   pgtype.UUID          `json:"vendorId"`
-	BookID     pgtype.UUID          `json:"bookId"`
-	EditionID  uuid.UUID            `json:"editionId"`
+	ID         uuid.UUID            `json:"id"`
+	SampleDate time.Time            `json:"sampleDate"`
+	VendorID   uuid.UUID            `json:"vendorId"`
+	BookID     uuid.UUID            `json:"bookId"`
+	EditionID  uuid.NullUUID        `json:"editionId"`
 	Condition  NullProductCondition `json:"condition"`
 	IsRental   bool                 `json:"isRental"`
 	Url        string               `json:"url"`
