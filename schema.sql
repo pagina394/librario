@@ -21,7 +21,7 @@ CREATE TABLE book (
 
 CREATE TABLE publisher (
     id uuid PRIMARY KEY,
-    publisher_name text NOT NULL,
+    publisher_name text NOT NULL UNIQUE,
     description text,
     url text
 );
@@ -89,7 +89,8 @@ CREATE TABLE book_link (
     edition_id uuid REFERENCES edition (id),
 
     title text NOT NULL,
-    url text NOT NULL
+    url text NOT NULL,
+    UNIQUE(book_id, url)
 );
 
 CREATE TYPE contributor_role AS ENUM (
@@ -103,7 +104,7 @@ CREATE TYPE contributor_role AS ENUM (
 
 CREATE TABLE contributor (
     id uuid PRIMARY KEY,
-    contributor_name text NOT NULL
+    contributor_name text NOT NULL UNIQUE
 );
 
 CREATE INDEX contributor_name_ix ON contributor (contributor_name);
@@ -149,11 +150,9 @@ book_subject (book_id, subject_id);
 -- A collection of related books, e.g. a trilogy
 CREATE TABLE collection (
     id uuid PRIMARY KEY,
-    collection_name text NOT NULL,
+    collection_name text NOT NULL UNIQUE,
     complete boolean NOT NULL
 );
-
-CREATE INDEX collection_name_ix ON collection (collection_name);
 
 CREATE TABLE book_collection (
     id uuid PRIMARY KEY,
