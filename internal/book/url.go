@@ -7,6 +7,8 @@ package book
 import (
 	"fmt"
 	"net/url"
+
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 const (
@@ -26,7 +28,7 @@ func HardcoverURL(slug string) (string, error) {
 }
 
 // AnnasArchiveURL returns the Anna's Archive search URL for a book.
-func AnnasArchiveURL(identifier Identifiers, publisher, author, title, lang string) (string, error) {
+func AnnasArchiveURL(ident Identifiers, publisher, author, title, lang string) (string, error) {
 	base, err := url.JoinPath(annasArchiveURLPrefix, "search")
 	if err != nil {
 		return "", fmt.Errorf("building base URL: %w", err)
@@ -46,10 +48,8 @@ func AnnasArchiveURL(identifier Identifiers, publisher, author, title, lang stri
 	query.Add("termval_3", title)
 	query.Add("lang", lang)
 
-	if identifier.ISBN13 != "" {
-		query.Add("q", identifier.ISBN13)
-	} else if identifier.ISBN10 != "" {
-		query.Add("q", identifier.ISBN10)
+	if ident.ISBN != identifier.EmptyISBN {
+		query.Add("q", fmt.Sprintf("%#s", ident.ISBN))
 	}
 
 	uri.RawQuery = query.Encode()

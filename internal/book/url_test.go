@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"go.pagina394.com/librario/internal/book"
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 func TestHardcoverURL(t *testing.T) {
@@ -98,50 +99,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 		{
 			name: "all fields populated with ISBN13",
 			giveIdentifier: book.Identifiers{
-				ISBN13: "9780140328721",
-				ISBN10: "",
-			},
-			givePublisher: "Penguin",
-			giveAuthor:    "F. Scott Fitzgerald",
-			giveTitle:     "The Great Gatsby",
-			giveLang:      "en",
-			wantQuery: map[string]string{
-				"q":          "9780140328721",
-				"termtype_1": "author",
-				"termval_1":  "F. Scott Fitzgerald",
-				"termtype_2": "publisher",
-				"termval_2":  "Penguin",
-				"termtype_3": "title",
-				"termval_3":  "The Great Gatsby",
-				"lang":       "en",
-			},
-		},
-		{
-			name: "all fields populated with ISBN10 only",
-			giveIdentifier: book.Identifiers{
-				ISBN13: "",
-				ISBN10: "0140328726",
-			},
-			givePublisher: "Penguin",
-			giveAuthor:    "F. Scott Fitzgerald",
-			giveTitle:     "The Great Gatsby",
-			giveLang:      "en",
-			wantQuery: map[string]string{
-				"q":          "0140328726",
-				"termtype_1": "author",
-				"termval_1":  "F. Scott Fitzgerald",
-				"termtype_2": "publisher",
-				"termval_2":  "Penguin",
-				"termtype_3": "title",
-				"termval_3":  "The Great Gatsby",
-				"lang":       "en",
-			},
-		},
-		{
-			name: "both ISBN13 and ISBN10 provided (ISBN13 priority)",
-			giveIdentifier: book.Identifiers{
-				ISBN13: "9780140328721",
-				ISBN10: "0140328726",
+				ISBN: identifier.ISBN("9780140328721"),
 			},
 			givePublisher: "Penguin",
 			giveAuthor:    "F. Scott Fitzgerald",
@@ -161,8 +119,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 		{
 			name: "no ISBN provided, only metadata",
 			giveIdentifier: book.Identifiers{
-				ISBN13: "",
-				ISBN10: "",
+				ISBN: identifier.EmptyISBN,
 			},
 			givePublisher: "Penguin",
 			giveAuthor:    "F. Scott Fitzgerald",
@@ -181,8 +138,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 		{
 			name: "all empty strings",
 			giveIdentifier: book.Identifiers{
-				ISBN13: "",
-				ISBN10: "",
+				ISBN: identifier.EmptyISBN,
 			},
 			givePublisher: "",
 			giveAuthor:    "",
@@ -201,8 +157,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 		{
 			name: "special characters in publisher and author",
 			giveIdentifier: book.Identifiers{
-				ISBN13: "",
-				ISBN10: "",
+				ISBN: identifier.EmptyISBN,
 			},
 			givePublisher: "O'Reilly",
 			giveAuthor:    "John & Jane Doe",
@@ -221,8 +176,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 		{
 			name: "spaces in parameters",
 			giveIdentifier: book.Identifiers{
-				ISBN13: "",
-				ISBN10: "",
+				ISBN: identifier.EmptyISBN,
 			},
 			givePublisher: "Penguin Books",
 			giveAuthor:    "F. Scott Fitzgerald",
@@ -241,8 +195,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 		{
 			name: "unicode characters in author and title",
 			giveIdentifier: book.Identifiers{
-				ISBN13: "",
-				ISBN10: "",
+				ISBN: identifier.EmptyISBN,
 			},
 			givePublisher: "",
 			giveAuthor:    "René Descartes",
@@ -288,7 +241,7 @@ func TestAnnasArchiveURL(t *testing.T) {
 				}
 			}
 
-			if tt.giveIdentifier.ISBN13 == "" && tt.giveIdentifier.ISBN10 == "" {
+			if tt.giveIdentifier.ISBN == identifier.EmptyISBN {
 				if gotQuery.Has("q") {
 					t.Errorf("Query parameter 'q' should not be present when no ISBN is provided, but got: %q", gotQuery.Get("q"))
 				}

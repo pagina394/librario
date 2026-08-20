@@ -4,7 +4,13 @@
 
 package book
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+	"go.pagina394.com/librario/internal/database/gendb"
+	"go.pagina394.com/librario/internal/identifier"
+)
 
 // Common print types for publications.
 const (
@@ -25,20 +31,24 @@ const (
 	LinkNameHardcover    string = "Hardcover"
 )
 
-// Metadata represents a book entity with all its metadata and associated
+// Metadata represents an edition entity with all its metadata and associated
 // information. It serves as the root structure containing all book-related
 // data including identification, publication details, pricing, and user
 // reviews.
 type Metadata struct {
-	// CreatedAt is the timestamp when this book record was first added to the
+	// CreatedAt is the timestamp when this edition record was added to the
 	// database.
-	CreatedAt time.Time `json:"createdAt"`
+	IngressDate time.Time `json:"ingressDate"`
 
-	// UpdatedAt is the timestamp when this book record was last modified.
-	UpdatedAt time.Time `json:"updatedAt"`
+	// Edition describes the specific edition (e.g., "3rd Edition", "Revised
+	// Edition").
+	Edition string `json:"edition,omitzero"`
 
-	// ID is the unique identifier for this book record in the database.
-	ID string `json:"-"`
+	// ID is the unique identifier for this edition record in the database.
+	ID uuid.UUID `json:"-"`
+
+	// BookID is the unique identifier for the book that this is an edition is of.
+	BookID uuid.UUID `json:"-"`
 
 	// Description contains various text descriptions of the book content.
 	Description Description `json:"description,omitzero"`
@@ -78,12 +88,8 @@ type Metadata struct {
 // Identifiers contains standard book identification numbers used for
 // cataloging and sales.
 type Identifiers struct {
-	// ISBN13 is the 13-digit International Standard Book Number.
-	ISBN13 string `json:"isbn13"`
-
-	// ISBN10 is the 10-digit International Standard Book Number (legacy
-	// format).
-	ISBN10 string `json:"isbn10"`
+	// ISBN is the 10- or 13-digit International Standard Book Number.
+	ISBN identifier.ISBN `json:"isbn"`
 }
 
 // Title contains the book's title information.
@@ -120,7 +126,7 @@ type Contributor struct {
 
 	// Role describes the contributor's involvement (e.g., "Author", "Editor",
 	// "Translator").
-	Role string `json:"role"`
+	Role gendb.ContributorRole `json:"role"`
 }
 
 // Publication contains publication details and metadata.
@@ -132,24 +138,21 @@ type Publication struct {
 	// Date is the publication date in YYYY-MM-DD format.
 	Date string `json:"date,omitzero"`
 
-	// Edition describes the specific edition (e.g., "3rd Edition", "Revised
-	// Edition").
-	Edition string `json:"edition,omitzero"`
-
-	// Format describes the physical format of the book (e.g., "Paperback",
+	// Format describes the physical format of the publication (e.g., "Paperback",
 	// "Hardcover", "eBook").
-	Format string `json:"format,omitzero"`
+	MediaType *gendb.MediaType `json:"format,omitzero"`
 
-	// PrintType describes the type of publication (e.g., "BOOK", "MAGAZINE").
-	PrintType string `json:"printType,omitzero"`
-
-	// Language is the primary language code (ISO 639-1 format, e.g., "en" for
+	// Language is the primary language code (ISO 639-3 format, e.g., "eng" for
 	// English).
 	Language string `json:"language,omitzero"`
 
-	// MaturityRating indicates content appropriateness (e.g., "NOT_MATURE",
-	// "MATURE").
-	MaturityRating string `json:"maturityRating,omitzero"`
+	// IsTranslation indicates whether this is a translation of a work in a
+	// different language. Nil if unknown.
+	IsTranslation *bool `json:"isTranslation"`
+
+	// IsMature indicates whether content is appropriate only for mature audience.
+	// Nil if unknown.
+	IsMature *bool `json:"isMature,omitzero"`
 
 	// Cover is the URL to the book's cover image.
 	Cover string `json:"cover,omitzero"`
@@ -161,6 +164,12 @@ type Publication struct {
 // Publisher represents the company or organization that published the book.
 type Publisher struct {
 	// Name is the display name of the publisher.
+	Name string `json:"name"`
+}
+
+// Vendor represents a retailer or marketplace selling a book.
+type Vendor struct {
+	// Name is the name of the retailer or marketplace.
 	Name string `json:"name"`
 }
 
@@ -233,19 +242,22 @@ type Pricing struct {
 
 // Price represents a vendor's current price offering for the book.
 type Price struct {
-	// LastChecked is the timestamp when this price was last verified or
-	// updated.
-	LastChecked time.Time `json:"lastChecked,omitzero"`
-
 	// Vendor is the name of the retailer or marketplace offering this price.
 	Vendor string `json:"vendor,omitzero"`
 
-	// Condition describes the condition of the book (e.g., "new", "used",
-	// "refurbished").
-	Condition string `json:"condition,omitzero"`
-
 	// URL is the direct link to the book's purchase page at this vendor.
 	URL string `json:"url,omitzero"`
+
+	// Condition describes the condition of the book (e.g., "new", "used",
+	// "refurbished"). Nil if unknown.
+	Condition *gendb.ProductCondition `json:"condition,omitzero"`
+
+	// Currency is the ISO 4217 currency code
+	Currency string `json:"currency,omitzero"`
+
+	// SampleDate is the timestamp when this price was last verified or
+	// updated.
+	SampleDate time.Time `json:"lastChecked,omitzero"`
 
 	// Price is the current price in smallest currency unit (e.g., cents for
 	// USD).
