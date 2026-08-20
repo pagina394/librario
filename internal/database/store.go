@@ -17,7 +17,7 @@ import (
 	"go.cipher.host/x/xerrors"
 	"go.pagina394.com/librario/internal/book"
 	"go.pagina394.com/librario/internal/database/gendb"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 const (
@@ -39,6 +39,9 @@ const (
 	// ErrContributorNotFound is returned when a contributor is not found in the ID map.
 	ErrContributorNotFound xerrors.Error = "internal inconsistency: contributor not found in idMap"
 
+	// ErrVendorNotFound is returned when a vendor is not found in the ID map.
+	ErrVendorNotFound xerrors.Error = "internal inconsistency: vendor not found in idMap"
+
 	// ErrSeriesNotFound is returned when a series is not found in the ID map.
 	ErrSeriesNotFound xerrors.Error = "internal inconsistency: series not found in idMap"
 )
@@ -48,7 +51,7 @@ var ErrBookNotFound = errors.New("book not found")
 // Store defines the interface for high-level database operations.
 type Store interface {
 	// GetBookByISBN retrieves a book by its ISBN.
-	GetBookByISBN(ctx context.Context, identifier string) (*book.Metadata, error)
+	GetBookByISBN(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error)
 
 	// UpsertBook takes a book.Metadata object and persists it to the database.
 	UpsertBook(ctx context.Context, meta *book.Metadata) (*book.Metadata, error)
@@ -69,22 +72,8 @@ func newBookStore(db *DB, logger *slog.Logger) *bookStore {
 }
 
 // GetBookByISBN retrieves a complete book.Metadata object by ISBN.
-func (s *bookStore) GetBookByISBN(ctx context.Context, identifier string) (*book.Metadata, error) {
-	identifier = isbn.Normalize(identifier)
-
-	var (
-		dbBook gendb.Book
-		err    error
-	)
-
-	switch {
-	case len(identifier) == 13:
-		dbBook, err = s.db.queries.GetBookByISBN13(ctx, pgtype.Text{String: identifier, Valid: true})
-	case len(identifier) == 10:
-		dbBook, err = s.db.queries.GetBookByISBN10(ctx, pgtype.Text{String: identifier, Valid: true})
-	default:
-		return nil, fmt.Errorf("%w: %d", ErrInvalidISBNLength, len(identifier))
-	}
+func (s *bookStore) GetBookByISBN(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
+	dbBook, err := s.db.queries.GetEditionByISBN(ctx, isbn)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrBookNotFound
@@ -100,15 +89,16 @@ func (s *bookStore) GetBookByISBN(ctx context.Context, identifier string) (*book
 // UpsertBook persists a complete book.Metadata object and its relations within
 // a single transaction using batch operations.
 func (s *bookStore) UpsertBook(ctx context.Context, meta *book.Metadata) (*book.Metadata, error) { //nolint:gocognit // this entire package needs to be refactored
-	var createdBook gendb.Book
+	var createdEdition gendb.Edition
 
 	txErr := s.db.ExecTx(ctx, func(queries *gendb.Queries) error {
-		bookID, err := s.resolveBookID(ctx, queries, meta)
+		bookIDs, err := s.resolveBookID(ctx, queries, meta)
 		if err != nil {
 			return fmt.Errorf("resolving book ID: %w", err)
 		}
 
-		meta.ID = bookID.String()
+		meta.ID = bookIDs.EditionID
+		meta.BookID = bookIDs.BookID
 
 		// Process all entities in batch operations.
 		publisherID, err := s.batchGetOrCreatePublisher(ctx, queries, meta.Publication.Publisher.Name)
@@ -119,6 +109,11 @@ func (s *bookStore) UpsertBook(ctx context.Context, meta *book.Metadata) (*book.
 		contributorMap, err := s.batchGetOrCreateContributors(ctx, queries, meta.Contributors)
 		if err != nil {
 			return fmt.Errorf("upserting contributors: %w", err)
+		}
+
+		vendorMap, err := s.batchGetOrCreateVendors(ctx, queries, meta.Pricing.CurrentPrices)
+		if err != nil {
+			return fmt.Errorf("upserting vendors: %w", err)
 		}
 
 		seriesMap, err := s.batchGetOrCreateSeries(ctx, queries, meta.Series)
@@ -140,31 +135,53 @@ func (s *bookStore) UpsertBook(ctx context.Context, meta *book.Metadata) (*book.
 			}
 		}
 
-		bookParams := gendb.UpsertBookParams{
-			ID:                 pgtype.UUID{Bytes: bookID, Valid: true},
-			Isbn13:             pgtype.Text{String: meta.Identifiers.ISBN13, Valid: meta.Identifiers.ISBN13 != ""},
-			Isbn10:             pgtype.Text{String: meta.Identifiers.ISBN10, Valid: meta.Identifiers.ISBN10 != ""},
-			Title:              meta.Title.Main,
-			Subtitle:           pgtype.Text{String: meta.Title.Subtitle, Valid: meta.Title.Subtitle != ""},
-			PublisherID:        publisherID,
-			PublicationDate:    pgtype.Date{Time: pubDate, Valid: !pubDate.IsZero()},
-			Edition:            pgtype.Text{String: meta.Publication.Edition, Valid: meta.Publication.Edition != ""},
-			Format:             pgtype.Text{String: meta.Publication.Format, Valid: meta.Publication.Format != ""},
-			PrintType:          pgtype.Text{String: meta.Publication.PrintType, Valid: meta.Publication.PrintType != ""},
-			Pages:              pgtype.Int8{Int64: int64(meta.Publication.Pages), Valid: meta.Publication.Pages > 0},
-			Language:           pgtype.Text{String: meta.Publication.Language, Valid: meta.Publication.Language != ""},
-			MaturityRating:     pgtype.Text{String: meta.Publication.MaturityRating, Valid: meta.Publication.MaturityRating != ""},
-			CoverUrl:           pgtype.Text{String: meta.Publication.Cover, Valid: meta.Publication.Cover != ""},
+		mediaType := gendb.NullMediaType{}
+		if meta.Publication.MediaType != nil {
+			mediaType.Valid = true
+			mediaType.MediaType = *meta.Publication.MediaType
+		}
+
+		isMature := pgtype.Bool{}
+		if meta.Publication.IsMature != nil {
+			isMature.Valid = true
+			isMature.Bool = *meta.Publication.IsMature
+		}
+
+		isTranslation := pgtype.Bool{}
+		if meta.Publication.IsTranslation != nil {
+			isTranslation.Valid = true
+			isTranslation.Bool = *meta.Publication.IsTranslation
+		}
+
+		bookParams := gendb.UpsertEditionParams{
+			EditionID:                meta.ID,
+			BookID:                   meta.BookID,
+			EditionName:              pgtype.Text{String: meta.Edition, Valid: meta.Edition != ""},
+			PublisherID:              publisherID,
+			Title:                    meta.Title.Main,
+			Subtitle:                 pgtype.Text{String: meta.Title.Subtitle, Valid: meta.Title.Subtitle != ""},
+			PublicationDate:          pgtype.Date{Time: pubDate, Valid: !pubDate.IsZero()},
+			PublicationDatePrecision: gendb.NullDatePrecision{Valid: !pubDate.IsZero(), DatePrecision: gendb.DatePrecisionY}, // TODO howto determin precision
+			MediaType:                mediaType,
+			Isbn:                     meta.Identifiers.ISBN,
+			// TODO Asin: ,
+			// TODO Oclc: ,
 			DescriptionShort:   pgtype.Text{String: meta.Description.Short, Valid: meta.Description.Short != ""},
 			DescriptionFull:    pgtype.Text{String: meta.Description.Full, Valid: meta.Description.Full != ""},
 			DescriptionExcerpt: pgtype.Text{String: meta.Description.Excerpt, Valid: meta.Description.Excerpt != ""},
-			ReviewCount:        pgtype.Int8{Int64: int64(meta.Reviews.Count), Valid: true},
-			RatingsCount:       pgtype.Int8{Int64: int64(meta.Reviews.RatingsCount), Valid: true},
-			MsrpCents:          pgtype.Int8{Int64: int64(meta.Pricing.MSRP), Valid: meta.Pricing.MSRP > 0},
-			Currency:           pgtype.Text{String: meta.Pricing.Currency, Valid: meta.Pricing.Currency != ""},
+			PageCount:          pgtype.Int8{Int64: int64(meta.Publication.Pages), Valid: meta.Publication.Pages > 0},
+			Lang:               pgtype.Text{String: meta.Publication.Language, Valid: meta.Publication.Language != ""},
+			IsTranslation:      isTranslation,
+			// TODO Country: ,
+			Msrp:          pgtype.Int8{Int64: int64(meta.Pricing.MSRP), Valid: meta.Pricing.MSRP > 0},
+			MsrpCurrency:  pgtype.Text{String: meta.Pricing.Currency, Valid: meta.Pricing.Currency != ""},
+			IsMature:      isMature,
+			ReviewCount:   pgtype.Int8{Int64: int64(meta.Reviews.Count), Valid: meta.Reviews.Count != 0},
+			RatingCount:   pgtype.Int8{Int64: int64(meta.Reviews.RatingsCount), Valid: meta.Reviews.RatingsCount != 0},
+			RatingAverage: pgtype.Float4{Float32: float32(meta.Reviews.Rating), Valid: meta.Reviews.RatingsCount != 0},
 		}
 
-		if err = bookParams.Rating.Scan(fmt.Sprintf("%f", meta.Reviews.Rating)); err != nil {
+		if err = bookParams.RatingAverage.Scan(fmt.Sprintf("%f", meta.Reviews.Rating)); err != nil {
 			s.logger.Warn(
 				"failed to scan rating, proceeding with nil",
 				"rating",
@@ -174,33 +191,33 @@ func (s *bookStore) UpsertBook(ctx context.Context, meta *book.Metadata) (*book.
 			)
 		}
 
-		createdBook, err = queries.UpsertBook(ctx, bookParams)
+		createdEdition, err = queries.UpsertEdition(ctx, bookParams)
 		if err != nil {
 			return fmt.Errorf("upserting book: %w", err)
 		}
 
 		// Use batch operations for all relationships.
-		if err = s.batchLinkContributors(ctx, queries, bookID, meta.Contributors, contributorMap); err != nil {
+		if err = s.batchLinkContributors(ctx, queries, meta.ID, meta.Contributors, contributorMap); err != nil {
 			return fmt.Errorf("linking contributors: %w", err)
 		}
 
-		if err = s.batchLinkSeries(ctx, queries, bookID, meta.Series, seriesMap); err != nil {
+		if err = s.batchLinkSeries(ctx, queries, meta.BookID, meta.Series, seriesMap); err != nil {
 			return fmt.Errorf("linking series: %w", err)
 		}
 
-		if err = s.batchLinkSubjects(ctx, queries, bookID, subjectMap); err != nil {
+		if err = s.batchLinkSubjects(ctx, queries, meta.BookID, subjectMap); err != nil {
 			return fmt.Errorf("linking subjects: %w", err)
 		}
 
-		if err = s.batchAddVendorPrices(ctx, queries, bookID, meta.Pricing.CurrentPrices); err != nil {
+		if err = s.batchAddVendorPrices(ctx, queries, meta.ID, meta.BookID, vendorMap, meta.Pricing.CurrentPrices); err != nil {
 			return fmt.Errorf("adding vendor prices: %w", err)
 		}
 
-		if err = queries.DeleteBookLinks(ctx, pgtype.UUID{Bytes: bookID, Valid: true}); err != nil {
+		if err = queries.DeleteBookLinksByBook(ctx, meta.BookID); err != nil {
 			return fmt.Errorf("deleting old book links: %w", err)
 		}
 
-		if err = s.batchAddBookLinks(ctx, queries, bookID, meta.Links); err != nil {
+		if err = s.batchAddBookLinks(ctx, queries, meta.ID, meta.BookID, meta.Links); err != nil {
 			return fmt.Errorf("adding book links: %w", err)
 		}
 
@@ -210,8 +227,7 @@ func (s *bookStore) UpsertBook(ctx context.Context, meta *book.Metadata) (*book.
 		return nil, txErr
 	}
 
-	meta.CreatedAt = createdBook.CreatedAt.Time
-	meta.UpdatedAt = createdBook.UpdatedAt.Time
+	meta.IngressDate = createdEdition.IngressDate
 
 	return meta, nil
 }
@@ -220,17 +236,17 @@ func (*bookStore) batchGetOrCreatePublisher(
 	ctx context.Context,
 	queries *gendb.Queries,
 	name string,
-) (uuid.UUID, error) {
+) (uuid.NullUUID, error) {
 	if name == "" {
-		return uuid.Nil, nil
+		return uuid.NullUUID{}, nil
 	}
 
 	id, err := queries.GetOrCreatePublisherByName(ctx, name)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("getting or creating publisher %q: %w", name, err)
+		return uuid.NullUUID{}, fmt.Errorf("getting or creating publisher %q: %w", name, err)
 	}
 
-	return id.Bytes, nil
+	return uuid.NullUUID{Valid: true, UUID: id}, nil
 }
 
 func (*bookStore) batchGetOrCreateContributors(
@@ -263,7 +279,43 @@ func (*bookStore) batchGetOrCreateContributors(
 
 	idMap := make(map[string]uuid.UUID, len(rows))
 	for _, row := range rows {
-		idMap[row.Name] = row.ID.Bytes
+		idMap[row.ContributorName] = row.ID
+	}
+
+	return idMap, nil
+}
+
+func (*bookStore) batchGetOrCreateVendors(
+	ctx context.Context,
+	queries *gendb.Queries,
+	prices []book.Price,
+) (map[string]uuid.UUID, error) {
+	if len(prices) == 0 {
+		return make(map[string]uuid.UUID), nil
+	}
+
+	names := make([]string, 0, len(prices))
+	seen := make(map[string]bool)
+
+	for _, c := range prices {
+		if c.Vendor != "" && !seen[c.Vendor] {
+			names = append(names, c.Vendor)
+			seen[c.Vendor] = true
+		}
+	}
+
+	if len(names) == 0 {
+		return make(map[string]uuid.UUID), nil
+	}
+
+	rows, err := queries.GetOrCreateVendorsByNames(ctx, names)
+	if err != nil {
+		return nil, fmt.Errorf("batch creating vendors: %w", err)
+	}
+
+	idMap := make(map[string]uuid.UUID, len(rows))
+	for _, row := range rows {
+		idMap[row.VendorName] = row.ID
 	}
 
 	return idMap, nil
@@ -272,7 +324,7 @@ func (*bookStore) batchGetOrCreateContributors(
 func (*bookStore) batchLinkContributors(
 	ctx context.Context,
 	queries *gendb.Queries,
-	bookID uuid.UUID,
+	editionID uuid.UUID,
 	contribs []book.Contributor,
 	idMap map[string]uuid.UUID,
 ) error {
@@ -280,8 +332,8 @@ func (*bookStore) batchLinkContributors(
 		return nil
 	}
 
-	contributorIDs := make([]pgtype.UUID, 0, len(contribs))
-	roles := make([]string, 0, len(contribs))
+	contributorIDs := make([]uuid.UUID, 0, len(contribs))
+	roles := make([]gendb.ContributorRole, 0, len(contribs))
 	displayOrders := make([]int64, 0, len(contribs))
 
 	for i, c := range contribs {
@@ -294,7 +346,7 @@ func (*bookStore) batchLinkContributors(
 			return fmt.Errorf("%w: %q", ErrContributorNotFound, c.Name)
 		}
 
-		contributorIDs = append(contributorIDs, pgtype.UUID{Bytes: contributorID, Valid: true})
+		contributorIDs = append(contributorIDs, contributorID)
 		roles = append(roles, c.Role)
 		displayOrders = append(displayOrders, int64(i))
 	}
@@ -303,11 +355,11 @@ func (*bookStore) batchLinkContributors(
 		return nil
 	}
 
-	if err := queries.AddBookContributorsBatch(ctx, gendb.AddBookContributorsBatchParams{
-		Column1: pgtype.UUID{Bytes: bookID, Valid: true},
-		Column2: contributorIDs,
-		Column3: roles,
-		Column4: displayOrders,
+	if err := queries.AddEditionContributorsBatch(ctx, gendb.AddEditionContributorsBatchParams{
+		EditionID:       editionID,
+		ContributorID:   contributorIDs,
+		ContributorRole: roles,
+		OrderIndex:      displayOrders,
 	}); err != nil {
 		return fmt.Errorf("batch linking contributors: %w", err)
 	}
@@ -338,9 +390,9 @@ func (*bookStore) batchGetOrCreateSeries(
 		return make(map[string]uuid.UUID), nil
 	}
 
-	rows, err := queries.GetOrCreateSeriesBatch(ctx, gendb.GetOrCreateSeriesBatchParams{
-		Column1: names,
-		Column2: completes,
+	rows, err := queries.GetOrCreateCollectionBatch(ctx, gendb.GetOrCreateCollectionBatchParams{
+		CollectionName: names,
+		Complete:       completes,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("batch creating series: %w", err)
@@ -348,7 +400,7 @@ func (*bookStore) batchGetOrCreateSeries(
 
 	idMap := make(map[string]uuid.UUID, len(rows))
 	for _, row := range rows {
-		idMap[row.Name] = row.ID.Bytes
+		idMap[row.CollectionName] = row.ID
 	}
 
 	return idMap, nil
@@ -365,7 +417,7 @@ func (*bookStore) batchLinkSeries(
 		return nil
 	}
 
-	seriesIDs := make([]pgtype.UUID, 0, len(seriesList))
+	seriesIDs := make([]uuid.UUID, 0, len(seriesList))
 	positions := make([]float64, 0, len(seriesList))
 
 	for _, series := range seriesList {
@@ -378,7 +430,7 @@ func (*bookStore) batchLinkSeries(
 			return fmt.Errorf("%w: %q", ErrSeriesNotFound, series.Name)
 		}
 
-		seriesIDs = append(seriesIDs, pgtype.UUID{Bytes: seriesID, Valid: true})
+		seriesIDs = append(seriesIDs, seriesID)
 		positions = append(positions, series.Position)
 	}
 
@@ -386,10 +438,10 @@ func (*bookStore) batchLinkSeries(
 		return nil
 	}
 
-	if err := queries.AddBookSeriesBatch(ctx, gendb.AddBookSeriesBatchParams{
-		Column1: pgtype.UUID{Bytes: bookID, Valid: true},
-		Column2: seriesIDs,
-		Column3: positions,
+	if err := queries.AddBookCollectionBatch(ctx, gendb.AddBookCollectionBatchParams{
+		BookID:          bookID,
+		CollectionID:    seriesIDs,
+		CollectionIndex: positions,
 	}); err != nil {
 		return fmt.Errorf("batch linking series: %w", err)
 	}
@@ -404,27 +456,27 @@ func (*bookStore) batchGetOrCreateSubjects(
 ) (map[string]uuid.UUID, error) {
 	var (
 		names []string
-		types []string
+		types []gendb.SubjectType
 	)
 
 	for _, tag := range subjects.Genres {
 		if tag.Name != "" {
 			names = append(names, tag.Name)
-			types = append(types, SubjectCategoryTypeGenre)
+			types = append(types, gendb.SubjectTypeGenre)
 		}
 	}
 
 	for _, tag := range subjects.Moods {
 		if tag.Name != "" {
 			names = append(names, tag.Name)
-			types = append(types, SubjectCategoryTypeMood)
+			types = append(types, gendb.SubjectTypeMood)
 		}
 	}
 
 	for _, tag := range subjects.ContentWarnings {
 		if tag.Name != "" {
 			names = append(names, tag.Name)
-			types = append(types, SubjectCategoryTypeContentWarning)
+			types = append(types, gendb.SubjectTypeContentWarning)
 		}
 	}
 
@@ -432,9 +484,9 @@ func (*bookStore) batchGetOrCreateSubjects(
 		return make(map[string]uuid.UUID), nil
 	}
 
-	rows, err := queries.GetOrCreateSubjectCategoriesBatch(ctx, gendb.GetOrCreateSubjectCategoriesBatchParams{
-		Column1: names,
-		Column2: types,
+	rows, err := queries.GetOrCreateSubjectBatch(ctx, gendb.GetOrCreateSubjectBatchParams{
+		SubjectName: names,
+		SubjectType: types,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("batch creating subject categories: %w", err)
@@ -442,8 +494,8 @@ func (*bookStore) batchGetOrCreateSubjects(
 
 	idMap := make(map[string]uuid.UUID, len(rows))
 	for _, row := range rows {
-		key := fmt.Sprintf("%s:%s", row.CategoryType, row.Name)
-		idMap[key] = row.ID.Bytes
+		key := fmt.Sprintf("%s:%s", row.SubjectType, row.SubjectName)
+		idMap[key] = row.ID
 	}
 
 	return idMap, nil
@@ -459,14 +511,14 @@ func (*bookStore) batchLinkSubjects(
 		return nil
 	}
 
-	subjectIDs := make([]pgtype.UUID, 0, len(subjectIDMap))
+	subjectIDs := make([]uuid.UUID, 0, len(subjectIDMap))
 	for _, subjectID := range subjectIDMap {
-		subjectIDs = append(subjectIDs, pgtype.UUID{Bytes: subjectID, Valid: true})
+		subjectIDs = append(subjectIDs, subjectID)
 	}
 
 	if err := queries.AddBookSubjectsBatch(ctx, gendb.AddBookSubjectsBatchParams{
-		Column1: pgtype.UUID{Bytes: bookID, Valid: true},
-		Column2: subjectIDs,
+		BookID:    bookID,
+		SubjectID: subjectIDs,
 	}); err != nil {
 		return fmt.Errorf("batch linking subjects: %w", err)
 	}
@@ -477,37 +529,53 @@ func (*bookStore) batchLinkSubjects(
 func (*bookStore) batchAddVendorPrices(
 	ctx context.Context,
 	queries *gendb.Queries,
+	editionID uuid.UUID,
 	bookID uuid.UUID,
+	vendorIDMap map[string]uuid.UUID,
 	prices []book.Price,
 ) error {
 	if len(prices) == 0 {
 		return nil
 	}
 
-	vendorNames := make([]string, 0, len(prices))
+	vendorIDs := make([]uuid.UUID, 0, len(prices))
 	priceCents := make([]int64, 0, len(prices))
-	conditions := make([]string, 0, len(prices))
+	conditions := make([]gendb.NullProductCondition, 0, len(prices))
+	currencies := make([]string, 0, len(prices))
 	urls := make([]string, 0, len(prices))
 	lastChecked := make([]time.Time, 0, len(prices))
-	isCurrent := make([]bool, 0, len(prices))
 
 	for _, p := range prices {
-		vendorNames = append(vendorNames, p.Vendor)
+		vendorID, ok := vendorIDMap[p.Vendor]
+		if !ok {
+			return fmt.Errorf("%w: %q", ErrVendorNotFound, p.Vendor)
+		}
+
+		condition := gendb.NullProductCondition{
+			Valid: false,
+		}
+		if p.Condition != nil {
+			condition.Valid = true
+			condition.ProductCondition = *p.Condition
+		}
+
+		vendorIDs = append(vendorIDs, vendorID)
 		priceCents = append(priceCents, int64(p.Price))
-		conditions = append(conditions, p.Condition)
+		currencies = append(currencies, p.Currency)
+		conditions = append(conditions, condition)
 		urls = append(urls, p.URL)
-		lastChecked = append(lastChecked, p.LastChecked)
-		isCurrent = append(isCurrent, true)
+		lastChecked = append(lastChecked, p.SampleDate)
 	}
 
 	if err := queries.AddVendorPricesBatch(ctx, gendb.AddVendorPricesBatchParams{
-		Column1: pgtype.UUID{Bytes: bookID, Valid: true},
-		Column2: vendorNames,
-		Column3: priceCents,
-		Column4: conditions,
-		Column5: urls,
-		Column6: lastChecked,
-		Column7: isCurrent,
+		BookID:     bookID,
+		EditionID:  editionID,
+		VendorID:   vendorIDs,
+		Price:      priceCents,
+		Currency:   currencies,
+		Condition:  conditions,
+		Url:        urls,
+		SampleDate: lastChecked,
 	}); err != nil {
 		return fmt.Errorf("batch adding vendor prices: %w", err)
 	}
@@ -518,6 +586,7 @@ func (*bookStore) batchAddVendorPrices(
 func (*bookStore) batchAddBookLinks(
 	ctx context.Context,
 	queries *gendb.Queries,
+	editionID uuid.UUID,
 	bookID uuid.UUID,
 	links []book.Link,
 ) error {
@@ -527,16 +596,14 @@ func (*bookStore) batchAddBookLinks(
 
 	names := make([]string, 0, len(links))
 	urls := make([]string, 0, len(links))
-	displayOrders := make([]int64, 0, len(links))
 
-	for i, link := range links {
+	for _, link := range links {
 		if link.Name == "" || link.URL == "" {
 			continue
 		}
 
 		names = append(names, link.Name)
 		urls = append(urls, link.URL)
-		displayOrders = append(displayOrders, int64(i))
 	}
 
 	if len(names) == 0 {
@@ -544,10 +611,10 @@ func (*bookStore) batchAddBookLinks(
 	}
 
 	if err := queries.AddBookLinksBatch(ctx, gendb.AddBookLinksBatchParams{
-		Column1: pgtype.UUID{Bytes: bookID, Valid: true},
-		Column2: names,
-		Column3: urls,
-		Column4: displayOrders,
+		BookID:    bookID,
+		EditionID: editionID,
+		Title:     names,
+		Url:       urls,
 	}); err != nil {
 		return fmt.Errorf("batch adding book links: %w", err)
 	}
@@ -555,68 +622,68 @@ func (*bookStore) batchAddBookLinks(
 	return nil
 }
 
-func (*bookStore) resolveBookID(ctx context.Context, queries *gendb.Queries, meta *book.Metadata) (uuid.UUID, error) {
-	if meta.Identifiers.ISBN13 != "" {
-		dbBook, err := queries.GetBookByISBN13(ctx, pgtype.Text{
-			String: meta.Identifiers.ISBN13,
-			Valid:  true,
-		})
-		if err == nil {
-			return dbBook.ID.Bytes, nil
-		}
-
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, fmt.Errorf("getting book by ISBN13: %w", err)
-		}
-	}
-
-	if meta.Identifiers.ISBN10 != "" {
-		dbBook, err := queries.GetBookByISBN10(ctx, pgtype.Text{
-			String: meta.Identifiers.ISBN10,
-			Valid:  true,
-		})
-		if err == nil {
-			return dbBook.ID.Bytes, nil
-		}
-
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return uuid.Nil, fmt.Errorf("getting book by ISBN10: %w", err)
-		}
-	}
-
-	return uuid.Must(uuid.NewV7()), nil
+type bookIDs struct {
+	EditionID uuid.UUID
+	BookID    uuid.UUID
 }
 
-func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Book) (*book.Metadata, error) { //nolint:gocognit,gocritic,maintidx // this entire package needs to be refactored
-	meta := &book.Metadata{
-		ID: uuid.UUID(dbBook.ID.Bytes).String(),
-		Identifiers: book.Identifiers{
-			ISBN13: dbBook.Isbn13.String,
-			ISBN10: dbBook.Isbn10.String,
-		},
-		Title: book.Title{
-			Main:     dbBook.Title,
-			Subtitle: dbBook.Subtitle.String,
-		},
-		Description: book.Description{
-			Short:   dbBook.DescriptionShort.String,
-			Full:    dbBook.DescriptionFull.String,
-			Excerpt: dbBook.DescriptionExcerpt.String,
-		},
-		Reviews: book.Reviews{
-			Count:        int(dbBook.ReviewCount.Int64),
-			RatingsCount: int(dbBook.RatingsCount.Int64),
-		},
-		Pricing: book.Pricing{
-			Currency: dbBook.Currency.String,
-			MSRP:     int(dbBook.MsrpCents.Int64),
-		},
-		CreatedAt: dbBook.CreatedAt.Time,
-		UpdatedAt: dbBook.UpdatedAt.Time,
+func (*bookStore) resolveBookID(ctx context.Context, queries *gendb.Queries, meta *book.Metadata) (bookIDs, error) {
+	if meta.Identifiers.ISBN != identifier.EmptyISBN {
+		dbEdition, err := queries.GetEditionByISBN(ctx, meta.Identifiers.ISBN)
+		if err == nil {
+			return bookIDs{
+				EditionID: dbEdition.ID,
+				BookID:    dbEdition.BookID,
+			}, nil
+		}
+
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return bookIDs{}, fmt.Errorf("getting edition by ISBN: %w", err)
+		}
 	}
 
-	if dbBook.Rating.Valid {
-		rating, err := dbBook.Rating.Float64Value()
+	// Not in DB yet, create a book ID for this in this transaction
+	bookID, err := queries.CreateBook(ctx)
+	if err != nil {
+		return bookIDs{}, fmt.Errorf("creating book: %w", err)
+	}
+
+	return bookIDs{
+		EditionID: uuid.Must(uuid.NewV7()),
+		BookID:    bookID,
+	}, nil
+}
+
+func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbEdition gendb.Edition) (*book.Metadata, error) { //nolint:gocognit,gocritic,maintidx // this entire package needs to be refactored
+	meta := &book.Metadata{
+		ID:      dbEdition.ID,
+		BookID:  dbEdition.BookID,
+		Edition: dbEdition.EditionName.String,
+		Identifiers: book.Identifiers{
+			ISBN: dbEdition.Isbn,
+		},
+		Title: book.Title{
+			Main:     dbEdition.Title,
+			Subtitle: dbEdition.Subtitle.String,
+		},
+		Description: book.Description{
+			Short:   dbEdition.DescriptionShort.String,
+			Full:    dbEdition.DescriptionFull.String,
+			Excerpt: dbEdition.DescriptionExcerpt.String,
+		},
+		Reviews: book.Reviews{
+			Count:        int(dbEdition.ReviewCount.Int64),
+			RatingsCount: int(dbEdition.RatingCount.Int64),
+		},
+		Pricing: book.Pricing{
+			Currency: dbEdition.MsrpCurrency.String,
+			MSRP:     int(dbEdition.Msrp.Int64),
+		},
+		IngressDate: dbEdition.IngressDate,
+	}
+
+	if dbEdition.RatingAverage.Valid {
+		rating, err := dbEdition.RatingAverage.Float64Value()
 		if err != nil {
 			return nil, fmt.Errorf("scanning rating: %w", err)
 		}
@@ -624,30 +691,48 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 		meta.Reviews.Rating = rating.Float64
 	}
 
-	if dbBook.PublisherID != uuid.Nil {
-		publisher, err := s.db.queries.GetPublisherByID(ctx, pgtype.UUID{Bytes: dbBook.PublisherID, Valid: true})
+	if dbEdition.PublisherID.Valid {
+		publisher, err := s.db.queries.GetPublisherByID(ctx, dbEdition.PublisherID.UUID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			s.logger.Warn(
 				"failed to fetch publisher",
-				slog.String("book_id", meta.ID),
-				slog.String("publisher_id", dbBook.PublisherID.String()),
+				slog.String("book_id", meta.ID.String()),
+				slog.String("publisher_id", dbEdition.PublisherID.UUID.String()),
 				slog.String("error", err.Error()),
 			)
 		} else if err == nil {
 			meta.Publication.Publisher = book.Publisher{
-				Name: publisher.Name,
+				Name: publisher.PublisherName,
 			}
 		}
 	}
 
-	meta.Publication.Date = dbBook.PublicationDate.Time.Format(time.DateOnly)
-	meta.Publication.Edition = dbBook.Edition.String
-	meta.Publication.Format = dbBook.Format.String
-	meta.Publication.PrintType = dbBook.PrintType.String
-	meta.Publication.Pages = int(dbBook.Pages.Int64)
-	meta.Publication.Language = dbBook.Language.String
-	meta.Publication.MaturityRating = dbBook.MaturityRating.String
-	meta.Publication.Cover = dbBook.CoverUrl.String
+	if dbEdition.PublicationDate.Valid {
+		meta.Publication.Date = dbEdition.PublicationDate.Time.Format(time.DateOnly)
+	}
+
+	if dbEdition.MediaType.Valid {
+		meta.Publication.MediaType = &dbEdition.MediaType.MediaType
+	}
+
+	if dbEdition.PageCount.Valid {
+		meta.Publication.Pages = int(dbEdition.PageCount.Int64)
+	}
+
+	if dbEdition.Lang.Valid {
+		meta.Publication.Language = dbEdition.Lang.String
+	}
+
+	if dbEdition.IsTranslation.Valid {
+		meta.Publication.IsTranslation = &dbEdition.IsTranslation.Bool
+	}
+
+	if dbEdition.IsMature.Valid {
+		meta.Publication.IsMature = &dbEdition.IsMature.Bool
+	}
+
+	// TODO get from book
+	// meta.Publication.Cover = dbE.CoverUrl.String
 
 	type fetchResult struct {
 		err          error
@@ -660,18 +745,12 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 		links        []book.Link
 	}
 
-	var (
-		results  = make(chan fetchResult, 7)
-		bookUUID = pgtype.UUID{
-			Bytes: dbBook.ID.Bytes,
-			Valid: true,
-		}
-	)
+	results := make(chan fetchResult, 7)
 
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookContributors(ctx, bookUUID)
+		rows, err := s.db.queries.GetEditionContributors(ctx, dbEdition.ID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching contributors: %w", err)
 		} else {
@@ -679,8 +758,8 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 
 			for _, row := range rows {
 				result.contributors = append(result.contributors, book.Contributor{
-					Name: row.Name,
-					Role: row.Role,
+					Name: row.ContributorName,
+					Role: row.ContributorRole,
 				})
 			}
 		}
@@ -691,7 +770,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookSeries(ctx, bookUUID)
+		rows, err := s.db.queries.GetBookCollection(ctx, dbEdition.BookID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching series: %w", err)
 		} else {
@@ -699,8 +778,8 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 
 			for _, row := range rows {
 				result.series = append(result.series, book.Series{
-					Name:      row.Name,
-					Position:  row.Position.Float64,
+					Name:      row.CollectionName,
+					Position:  float64(row.CollectionIndex.Float64),
 					Completed: row.Complete,
 				})
 			}
@@ -712,7 +791,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookGenres(ctx, bookUUID)
+		rows, err := s.db.queries.GetBookGenres(ctx, dbEdition.BookID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching genres: %w", err)
 		} else {
@@ -720,7 +799,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 
 			for _, row := range rows {
 				result.genres = append(result.genres, book.Tag{
-					Name: row.Name,
+					Name: row.SubjectName,
 				})
 			}
 		}
@@ -731,7 +810,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookMoods(ctx, bookUUID)
+		rows, err := s.db.queries.GetBookMoods(ctx, dbEdition.BookID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching moods: %w", err)
 		} else {
@@ -739,7 +818,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 
 			for _, row := range rows {
 				result.moods = append(result.moods, book.Tag{
-					Name: row.Name,
+					Name: row.SubjectName,
 				})
 			}
 		}
@@ -750,7 +829,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookContentWarnings(ctx, bookUUID)
+		rows, err := s.db.queries.GetBookContentWarnings(ctx, dbEdition.BookID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching content warnings: %w", err)
 		} else {
@@ -758,7 +837,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 
 			for _, row := range rows {
 				result.warnings = append(result.warnings, book.Tag{
-					Name: row.Name,
+					Name: row.SubjectName,
 				})
 			}
 		}
@@ -769,19 +848,24 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookCurrentPrices(ctx, bookUUID)
+		rows, err := s.db.queries.GetBookCurrentPrices(ctx, dbEdition.BookID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching prices: %w", err)
 		} else {
 			result.prices = make([]book.Price, 0, len(rows))
 
-			for _, row := range rows {
+			for i := range rows {
+				var condition *gendb.ProductCondition
+				if rows[i].Condition.Valid {
+					condition = &rows[i].Condition.ProductCondition
+				}
+
 				result.prices = append(result.prices, book.Price{
-					Vendor:      row.VendorName,
-					Price:       int(row.PriceCents),
-					Condition:   row.Condition.String,
-					URL:         row.Url.String,
-					LastChecked: row.LastChecked,
+					Vendor:     rows[i].VendorName.String,
+					Price:      int(rows[i].Price),
+					Condition:  condition,
+					URL:        rows[i].Url,
+					SampleDate: rows[i].SampleDate,
 				})
 			}
 		}
@@ -792,7 +876,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 	go func() {
 		var result fetchResult
 
-		rows, err := s.db.queries.GetBookLinks(ctx, bookUUID)
+		rows, err := s.db.queries.GetBookLinks(ctx, dbEdition.BookID)
 		if err != nil {
 			result.err = fmt.Errorf("fetching links: %w", err)
 		} else {
@@ -800,7 +884,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 
 			for _, row := range rows {
 				result.links = append(result.links, book.Link{
-					Name: row.Name,
+					Name: row.Title,
 					URL:  row.Url,
 				})
 			}
@@ -815,7 +899,7 @@ func (s *bookStore) reconstructBookMetadata(ctx context.Context, dbBook gendb.Bo
 			// Partial data is better than no data.
 			s.logger.Warn(
 				"error fetching related data",
-				slog.String("book_id", meta.ID),
+				slog.String("book_id", meta.ID.String()),
 				slog.String("error", result.err.Error()),
 			)
 
