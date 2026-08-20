@@ -6,12 +6,12 @@ package isbndb
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
 	"go.pagina394.com/librario/internal/book"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/database/gendb"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source"
 )
 
@@ -52,22 +52,15 @@ func (e *Extractor) Ping(ctx context.Context) error {
 
 // GetBook fetches book information from the ISBNDB API and converts it to a
 // book.Metadata object.
-func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metadata, error) {
-	identifier = isbn.Normalize(identifier)
-
-	if !isbn.Validate(identifier) {
-		return nil, fmt.Errorf("%w: %s", isbn.ErrInvalidISBN, identifier)
-	}
-
-	bookData, err := e.client.getBook(ctx, identifier)
+func (e *Extractor) GetBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
+	bookData, err := e.client.getBook(ctx, isbn.String())
 	if err != nil {
 		return nil, err
 	}
 
 	metadata := book.Metadata{}
 
-	metadata.Identifiers.ISBN10 = bookData.ISBN
-	metadata.Identifiers.ISBN13 = bookData.ISBN13
+	metadata.Identifiers.ISBN = isbn
 
 	metadata.Title.Main = bookData.Title
 
@@ -80,10 +73,16 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 
 	metadata.Publication.Publisher.Name = bookData.Publisher
 	metadata.Publication.Date = bookData.DatePublished
-	metadata.Publication.Format = bookData.Binding
 	metadata.Publication.Pages = bookData.pages()
 	metadata.Publication.Language = bookData.Language
 	metadata.Publication.Cover = bookData.ImageOriginal
+
+	mediaType := gendb.MediaType(bookData.Binding)
+	if mediaType.Valid() {
+		metadata.Publication.MediaType = &mediaType
+	} else {
+		e.logger.Warn("ignoring unknown media type", "binding", bookData.Binding)
+	}
 
 	metadata.Description.Short = bookData.Overview
 	metadata.Description.Full = bookData.Synopsis
@@ -103,11 +102,17 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 		for _, price := range bookData.Prices {
 			if price.Price.IsSet() && price.Merchant != "" {
 				bookPrice := book.Price{
-					Vendor:      price.Merchant,
-					Condition:   price.Condition,
-					URL:         price.Link,
-					Price:       price.Price.Cents(),
-					LastChecked: time.Now(),
+					Vendor:     price.Merchant,
+					URL:        price.Link,
+					Price:      price.Price.Cents(),
+					SampleDate: time.Now(),
+				}
+
+				condition := gendb.ProductCondition(price.Condition)
+				if condition.Valid() {
+					bookPrice.Condition = &condition
+				} else {
+					e.logger.Warn("ignoring unknown product condition", "condition", price.Condition)
 				}
 
 				metadata.Pricing.CurrentPrices = append(metadata.Pricing.CurrentPrices, bookPrice)

@@ -6,11 +6,11 @@ package googlebooks
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 
 	"go.pagina394.com/librario/internal/book"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/database/gendb"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source"
 )
 
@@ -51,30 +51,14 @@ func (e *Extractor) Ping(ctx context.Context) error {
 
 // GetBook fetches book information from the Google Books API and converts it to
 // a book.Metadata object.
-func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metadata, error) {
-	identifier = isbn.Normalize(identifier)
-
-	if !isbn.Validate(identifier) {
-		return nil, fmt.Errorf("%w: %s", isbn.ErrInvalidISBN, identifier)
-	}
-
-	bookData, err := e.client.getBook(ctx, identifier)
+func (e *Extractor) GetBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
+	bookData, err := e.client.getBook(ctx, isbn.String())
 	if err != nil {
 		return nil, err
 	}
 
 	metadata := book.Metadata{}
-
-	for _, identifier := range bookData.VolumeInfo.IndustryIdentifiers {
-		if identifier.Type == "ISBN_13" {
-			metadata.Identifiers.ISBN13 = identifier.Identifier
-		}
-
-		if identifier.Type == "ISBN_10" {
-			metadata.Identifiers.ISBN10 = identifier.Identifier
-		}
-	}
-
+	metadata.Identifiers.ISBN = isbn
 	metadata.Title.Main = bookData.VolumeInfo.Title
 	metadata.Title.Subtitle = bookData.VolumeInfo.Subtitle
 
@@ -89,8 +73,25 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 	metadata.Publication.Date = bookData.VolumeInfo.PublishedDate
 	metadata.Publication.Pages = bookData.VolumeInfo.PageCount
 	metadata.Publication.Language = bookData.VolumeInfo.Language
-	metadata.Publication.PrintType = bookData.VolumeInfo.PrintType
-	metadata.Publication.MaturityRating = bookData.VolumeInfo.MaturityRating
+
+	mediaType := gendb.MediaType(bookData.VolumeInfo.PrintType)
+	if mediaType.Valid() {
+		metadata.Publication.MediaType = &mediaType
+	} else {
+		e.logger.Warn("ignoring unknown media type", "type", bookData.VolumeInfo.PrintType)
+	}
+
+	isMature := false
+
+	switch bookData.VolumeInfo.MaturityRating {
+	case "MATURE":
+		isMature = true
+		metadata.Publication.IsMature = &isMature
+	case "NOT_MATURE":
+		metadata.Publication.IsMature = &isMature
+	default:
+		e.logger.Warn("ignoring unknown maturity rating", "rating", metadata.Publication.IsMature)
+	}
 
 	metadata.Description.Short = bookData.SearchInfo.TextSnippet
 	metadata.Description.Full = bookData.VolumeInfo.Description

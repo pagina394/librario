@@ -11,6 +11,7 @@ import (
 
 	"go.pagina394.com/librario/internal/book"
 	"go.pagina394.com/librario/internal/cover"
+	"go.pagina394.com/librario/internal/database/gendb"
 	"go.pagina394.com/librario/internal/source"
 	"go.pagina394.com/librario/internal/storage"
 )
@@ -59,20 +60,18 @@ func (m *Merger) Merge(ctx context.Context, results []source.ExtractorResult) *b
 		return meta.Publication.Publisher.Name
 	})
 	merged.Publication.Date = m.mergePublicationDate(results)
-	merged.Publication.Edition = m.mergeStringByPriority(results, func(meta *book.Metadata) string {
-		return meta.Publication.Edition
+	merged.Edition = m.mergeStringByPriority(results, func(meta *book.Metadata) string {
+		return meta.Edition
 	})
-	merged.Publication.Format = m.mergeStringByPriority(results, func(meta *book.Metadata) string {
-		return meta.Publication.Format
-	})
-	merged.Publication.PrintType = m.mergeStringByPriority(results, func(meta *book.Metadata) string {
-		return meta.Publication.PrintType
+
+	merged.Publication.MediaType = m.mergeMediaTypeByPriority(results, func(meta *book.Metadata) *gendb.MediaType {
+		return meta.Publication.MediaType
 	})
 	merged.Publication.Language = m.mergeStringByPriority(results, func(meta *book.Metadata) string {
 		return meta.Publication.Language
 	})
-	merged.Publication.MaturityRating = m.mergeStringByPriority(results, func(meta *book.Metadata) string {
-		return meta.Publication.MaturityRating
+	merged.Publication.IsMature = m.mergeOptionalBoolByPriority(results, func(meta *book.Metadata) *bool {
+		return meta.Publication.IsMature
 	})
 	merged.Publication.Pages = m.mergeIntByPriority(results, func(meta *book.Metadata) int {
 		return meta.Publication.Pages

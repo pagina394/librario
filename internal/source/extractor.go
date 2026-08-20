@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"go.pagina394.com/librario/internal/book"
+	"go.pagina394.com/librario/internal/identifier"
 )
 
 // PingISBN is a convenience ISBN for the Ping method. It belongs to the book
@@ -37,7 +38,7 @@ type Extractor interface {
 	// Implementations should attempt to fetch as much data as possible and
 	// populate the book.Metadata struct accordingly. Missing fields should be
 	// left as zero values.
-	GetBook(ctx context.Context, isbn string) (*book.Metadata, error)
+	GetBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error)
 }
 
 // ExtractorResult represents the data fetched from a single Extractor.

@@ -10,7 +10,8 @@ import (
 	"log/slog"
 
 	"go.pagina394.com/librario/internal/book"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/database/gendb"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source"
 	"go.pagina394.com/librario/internal/source/extractors/hardcover/gengraphql"
 )
@@ -55,33 +56,27 @@ func (*Extractor) Ping(_ context.Context) error {
 
 // GetBook fetches book information from the Hardcover.app API and converts it
 // to a book.Metadata object.
-func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metadata, error) {
-	identifier = isbn.Normalize(identifier)
-
-	if !isbn.Validate(identifier) {
-		return nil, fmt.Errorf("%w: %s", isbn.ErrInvalidISBN, identifier)
-	}
-
+func (e *Extractor) GetBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
 	if err := e.client.Wait(ctx); err != nil {
 		return nil, err
 	}
 
-	bookData, err := gengraphql.GetEditionByISBN(ctx, e.client.graphqlClient, identifier)
+	bookData, err := gengraphql.GetEditionByISBN(ctx, e.client.graphqlClient, isbn.String())
 	if err != nil {
 		return nil, fmt.Errorf("%w (%s): %w", source.ErrFetchDataFailed, e.Name(), err)
 	}
 
 	editions := bookData.GetEditions()
 	if len(editions) == 0 {
-		return nil, fmt.Errorf("%w %q", source.ErrBookNotFound, identifier)
+		return nil, fmt.Errorf("%w %q", source.ErrBookNotFound, isbn.String())
 	}
 
 	var (
 		edition  = editions[0]
 		metadata = book.Metadata{
+			Edition: edition.Edition_information,
 			Identifiers: book.Identifiers{
-				ISBN13: edition.Isbn_13,
-				ISBN10: edition.Isbn_10,
+				ISBN: isbn,
 			},
 			Title: book.Title{
 				Main:     edition.Title,
@@ -92,8 +87,6 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 					Name: edition.Publisher.Name,
 				},
 				Date:     edition.Release_date,
-				Edition:  edition.Edition_information,
-				Format:   edition.Edition_format,
 				Pages:    edition.Pages,
 				Language: edition.Language.Code2,
 				Cover:    edition.Image.Url,
@@ -105,6 +98,14 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 			},
 		}
 	)
+
+	mediaType := gendb.MediaType(edition.Edition_format)
+	if mediaType.Valid() {
+		metadata.Publication.MediaType = &mediaType
+	} else {
+		e.logger.Warn("ignoring unknown media type",
+			"format", edition.Edition_format)
+	}
 
 	metadata.Series = make([]book.Series, 0, len(edition.Book.Book_series))
 	for _, series := range edition.Book.Book_series {
@@ -123,12 +124,19 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 			role = "Author"
 		}
 
-		contributor := book.Contributor{
-			Name: contribution.Author.Name,
-			Role: role,
-		}
+		cr := gendb.ContributorRole(role)
+		if cr.Valid() {
+			contributor := book.Contributor{
+				Name: contribution.Author.Name,
+				Role: cr,
+			}
 
-		metadata.Contributors = append(metadata.Contributors, contributor)
+			metadata.Contributors = append(metadata.Contributors, contributor)
+		} else {
+			e.logger.Warn("ignoring unknown contributor role",
+				"role", role,
+				"name", contribution.Author.Name)
+		}
 	}
 
 	metadata.Links = make([]book.Link, 0, 2)

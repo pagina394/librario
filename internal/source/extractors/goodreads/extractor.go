@@ -6,13 +6,13 @@ package goodreads
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"time"
 
 	"go.pagina394.com/librario/internal/book"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/database/gendb"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source"
 )
 
@@ -55,32 +55,31 @@ func (*Extractor) Ping(_ context.Context) error {
 
 // GetBook fetches book information from Goodreads and converts it to a
 // book.Metadata object.
-func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metadata, error) {
-	identifier = isbn.Normalize(identifier)
-
-	if !isbn.Validate(identifier) {
-		return nil, fmt.Errorf("%w: %s", isbn.ErrInvalidISBN, identifier)
-	}
-
-	bookData, err := e.client.getBook(ctx, identifier)
+func (e *Extractor) GetBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
+	bookData, err := e.client.getBook(ctx, isbn.String())
 	if err != nil {
 		return nil, err
 	}
 
 	metadata := book.Metadata{}
 
-	metadata.Identifiers.ISBN13 = bookData.Details.ISBN13
-	metadata.Identifiers.ISBN10 = bookData.Details.ISBN
+	metadata.Identifiers.ISBN = isbn
 
 	metadata.Title.Main = bookData.Title
 
 	metadata.Description.Full = bookData.Description
 
 	metadata.Publication.Cover = bookData.ImageURL
-	metadata.Publication.Format = bookData.Details.Format
 	metadata.Publication.Publisher.Name = bookData.Details.Publisher
 	metadata.Publication.Pages = bookData.Details.NumPages
 	metadata.Publication.Language = bookData.Details.Language.Name
+
+	mediaType := gendb.MediaType(bookData.Details.Format)
+	if mediaType.Valid() {
+		metadata.Publication.MediaType = &mediaType
+	} else {
+		e.logger.Warn("ignoring unknown media type", "format", bookData.Details.Format)
+	}
 
 	if bookData.Details.PublicationTime > 0 {
 		pubTime := time.UnixMilli(bookData.Details.PublicationTime)
@@ -91,10 +90,17 @@ func (e *Extractor) GetBook(ctx context.Context, identifier string) (*book.Metad
 		metadata.Contributors = make([]book.Contributor, 0, len(bookData.Contributors))
 
 		for _, contributor := range bookData.Contributors {
-			metadata.Contributors = append(metadata.Contributors, book.Contributor{
-				Name: contributor.Name,
-				Role: contributor.Role,
-			})
+			cr := gendb.ContributorRole(contributor.Role)
+			if cr.Valid() {
+				metadata.Contributors = append(metadata.Contributors, book.Contributor{
+					Name: contributor.Name,
+					Role: cr,
+				})
+			} else {
+				e.logger.Warn("ignoring unknown contributor role",
+					"role", contributor.Role,
+					"name", contributor.Name)
+			}
 		}
 	}
 

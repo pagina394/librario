@@ -6,6 +6,7 @@ package fusion
 
 import (
 	"go.pagina394.com/librario/internal/book"
+	"go.pagina394.com/librario/internal/database/gendb"
 	"go.pagina394.com/librario/internal/source"
 )
 
@@ -23,6 +24,20 @@ func (*Merger) mergeStringByPriority(results []source.ExtractorResult, getField 
 	return ""
 }
 
+// mergeMediaTypeByPriority is a generic strategy that returns the first
+// non-empty, valid MediaType from the results, sorted by priority.
+func (*Merger) mergeMediaTypeByPriority(results []source.ExtractorResult, getField func(*book.Metadata) *gendb.MediaType) *gendb.MediaType {
+	for _, result := range results {
+		if result.Metadata != nil {
+			if value := getField(result.Metadata); value != nil {
+				return value
+			}
+		}
+	}
+
+	return nil
+}
+
 // mergeIntByPriority is a generic strategy that returns the first non-zero int
 // from the results, sorted by priority.
 func (*Merger) mergeIntByPriority(results []source.ExtractorResult, getField func(*book.Metadata) int) int {
@@ -35,6 +50,20 @@ func (*Merger) mergeIntByPriority(results []source.ExtractorResult, getField fun
 	}
 
 	return 0
+}
+
+// mergeOptionalBoolByPriority is a generic strategy that returns the first
+// non-nil bool pointer from the results, sorted by priority.
+func (*Merger) mergeOptionalBoolByPriority(results []source.ExtractorResult, getField func(*book.Metadata) *bool) *bool {
+	for _, result := range results {
+		if result.Metadata != nil {
+			if value := getField(result.Metadata); value != nil {
+				return value
+			}
+		}
+	}
+
+	return nil
 }
 
 // mergeLongestString returns the longest string value for a given field from

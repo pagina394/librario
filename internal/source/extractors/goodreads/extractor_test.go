@@ -5,11 +5,11 @@
 package goodreads_test
 
 import (
-	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source/extractors/goodreads"
 	"go.pagina394.com/librario/internal/xhttp"
 )
@@ -49,59 +49,6 @@ func TestExtractor_Ping(t *testing.T) {
 	err := extractor.Ping(t.Context())
 	if err != nil {
 		t.Errorf("Ping() error = %v, want nil", err)
-	}
-}
-
-func TestExtractor_GetBook_InvalidISBN(t *testing.T) {
-	t.Parallel()
-
-	extractor := goodreads.NewExtractor(
-		slog.New(slog.DiscardHandler),
-		goodreads.NewClient(xhttp.NewClientForScraper("", "")),
-	)
-
-	tests := []struct {
-		name    string
-		give    string
-		wantErr error
-	}{
-		{
-			name:    "empty string",
-			give:    "",
-			wantErr: isbn.ErrInvalidISBN,
-		},
-		{
-			name:    "too short",
-			give:    "123",
-			wantErr: isbn.ErrInvalidISBN,
-		},
-		{
-			name:    "letters only",
-			give:    "abcdefghijklm",
-			wantErr: isbn.ErrInvalidISBN,
-		},
-		{
-			name:    "invalid checksum ISBN-13",
-			give:    "9780134190441",
-			wantErr: isbn.ErrInvalidISBN,
-		},
-		{
-			name:    "invalid checksum ISBN-10",
-			give:    "0134190441",
-			wantErr: isbn.ErrInvalidISBN,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			_, err := extractor.GetBook(t.Context(), tt.give)
-
-			if !errors.Is(err, tt.wantErr) {
-				t.Errorf("GetBook(%q) error = %v, want %v", tt.give, err, tt.wantErr)
-			}
-		})
 	}
 }
 
@@ -152,7 +99,12 @@ func TestExtractor_GetBook_Live(t *testing.T) { //nolint:paralleltest // live sc
 
 	for _, tt := range tests { //nolint:paralleltest // live scraping tests must run sequentially to respect rate limits
 		t.Run(tt.name, func(t *testing.T) {
-			metadata, err := extractor.GetBook(t.Context(), tt.give)
+			isbn, err := identifier.NewISBN(tt.give)
+			if err != nil {
+				t.Fatalf("NewISBN(%q) unexpected error: %v", tt.give, err)
+			}
+
+			metadata, err := extractor.GetBook(t.Context(), isbn)
 			if err != nil {
 				t.Fatalf("GetBook(%q) unexpected error: %v", tt.give, err)
 			}
@@ -161,8 +113,9 @@ func TestExtractor_GetBook_Live(t *testing.T) { //nolint:paralleltest // live sc
 				t.Errorf("Title.Main = %q, want %q", metadata.Title.Main, tt.wantTitle)
 			}
 
-			if metadata.Identifiers.ISBN13 != tt.wantISBN13 {
-				t.Errorf("Identifiers.ISBN13 = %q, want %q", metadata.Identifiers.ISBN13, tt.wantISBN13)
+			isbn13 := fmt.Sprintf("%#s", isbn)
+			if isbn13 != tt.wantISBN13 {
+				t.Errorf("Identifiers.ISBN13 = %q, want %q", isbn13, tt.wantISBN13)
 			}
 
 			if len(metadata.Contributors) == 0 {
@@ -242,8 +195,8 @@ func TestExtractor_GetBook_LivePopulatesAllFields(t *testing.T) { //nolint:paral
 		t.Error("Description.Full is empty — page structure may have changed")
 	}
 
-	if metadata.Identifiers.ISBN13 == "" {
-		t.Error("Identifiers.ISBN13 is empty — page structure may have changed")
+	if metadata.Identifiers.ISBN == identifier.EmptyISBN {
+		t.Error("Identifiers.ISBN is empty — page structure may have changed")
 	}
 
 	if metadata.Publication.Publisher.Name == "" {

@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"go.pagina394.com/librario/internal/book"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source"
 )
 
@@ -87,16 +87,8 @@ func (*Merger) mergeIdentifiers(results []source.ExtractorResult) book.Identifie
 			continue
 		}
 
-		if identifiers.ISBN10 == "" && result.Metadata.Identifiers.ISBN10 != "" {
-			identifiers.ISBN10 = result.Metadata.Identifiers.ISBN10
-		}
-
-		if identifiers.ISBN13 == "" && result.Metadata.Identifiers.ISBN13 != "" {
-			identifiers.ISBN13 = result.Metadata.Identifiers.ISBN13
-		}
-
-		if identifiers.ISBN10 != "" && identifiers.ISBN13 != "" {
-			break
+		if identifiers.ISBN == identifier.EmptyISBN && result.Metadata.Identifiers.ISBN != identifier.EmptyISBN {
+			identifiers.ISBN = result.Metadata.Identifiers.ISBN
 		}
 	}
 
@@ -159,13 +151,10 @@ func (m *Merger) mergeCover(ctx context.Context, identifiers book.Identifiers, r
 		return ""
 	}
 
-	identifier := identifiers.ISBN13
-	if identifier == "" {
-		identifier = identifiers.ISBN10
-	}
+	id := identifiers.ISBN
 
 	// This should never happen, but just in case.
-	if identifier == "" {
+	if id == identifier.EmptyISBN {
 		m.logger.WarnContext(ctx,
 			"cannot process cover due to missing identifier; returning empty URL",
 		)
@@ -184,8 +173,8 @@ func (m *Merger) mergeCover(ctx context.Context, identifiers book.Identifiers, r
 	}
 
 	var (
-		fileName    = identifier + ".jpg"
-		storagePath = filepath.Join("covers", isbn.StoragePath(identifier))
+		fileName    = id.String() + ".jpg"
+		storagePath = filepath.Join("covers", id.StoragePath())
 	)
 
 	if err = m.storageProvider.Store(ctx, storagePath, fileName, image.Data); err != nil {
@@ -199,12 +188,12 @@ func (m *Merger) mergeCover(ctx context.Context, identifiers book.Identifiers, r
 		return ""
 	}
 
-	finalURL, err := url.JoinPath(m.baseURL, "/v1/book/", identifier, "/cover")
+	finalURL, err := url.JoinPath(m.baseURL, "/v1/book/", id.String(), "/cover")
 	if err != nil {
 		m.logger.ErrorContext(ctx,
 			"failed to construct final cover URL",
 			slog.String("base_url", m.baseURL),
-			slog.String("identifier", identifier),
+			slog.String("identifier", id.String()),
 			slog.Any("error", err),
 		)
 
@@ -226,7 +215,7 @@ func (*Merger) mergeContributors(results []source.ExtractorResult) []book.Contri
 		}
 
 		for _, contributor := range result.Metadata.Contributors {
-			key := strings.ToLower(contributor.Name) + ":" + strings.ToLower(contributor.Role)
+			key := strings.ToLower(contributor.Name) + ":" + strings.ToLower(string(contributor.Role))
 
 			if _, exists := seen[key]; !exists {
 				merged = append(merged, contributor)
@@ -377,7 +366,12 @@ func (m *Merger) mergePricing(results []source.ExtractorResult) book.Pricing {
 		}
 
 		for _, price := range result.Metadata.Pricing.CurrentPrices {
-			key := fmt.Sprintf("%s:%s:%d", price.Vendor, price.Condition, price.Price)
+			condition := ""
+			if price.Condition != nil {
+				condition = string(*price.Condition)
+			}
+
+			key := fmt.Sprintf("%s:%s:%d", price.Vendor, condition, price.Price)
 
 			if _, exists := seen[key]; !exists {
 				currentPrices = append(currentPrices, price)
