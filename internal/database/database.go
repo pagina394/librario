@@ -65,6 +65,27 @@ func Open(ctx context.Context, logger *slog.Logger, cfg *config.Config) (*DB, er
 	poolConfig.MaxConnLifetime = time.Duration(cfg.Database.MaxConnLifetime)
 	poolConfig.MaxConnIdleTime = time.Duration(cfg.Database.MaxConnIdleTime)
 
+	poolConfig.PrepareConn = func(ctx context.Context, c *pgx.Conn) (bool, error) {
+		types := []string{
+			"date_precision",
+			"subject_type",
+			"_subject_type",
+			"contributor_role",
+			"_contributor_role",
+		}
+
+		for _, tname := range types {
+			t, e := c.LoadType(ctx, tname) // level type
+			if e != nil {
+				return false, fmt.Errorf("%w: %w", ErrConnectionPool, err)
+			}
+
+			c.TypeMap().RegisterType(t)
+		}
+
+		return true, nil
+	}
+
 	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConnectionPool, err)
