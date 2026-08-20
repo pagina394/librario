@@ -15,6 +15,7 @@ import (
 	"go.cipher.host/x/xerrors"
 	"go.pagina394.com/librario/internal/book"
 	"go.pagina394.com/librario/internal/database"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/source"
 	"golang.org/x/sync/singleflight"
 )
@@ -62,7 +63,7 @@ func NewBook(logger *slog.Logger, db database.Store, merger source.Merger, extra
 // 1. Check database for existing book data.
 // 2. If found, return it immediately.
 // 3. If not found, fetch from external sources, store, and return.
-func (s *Book) GetBook(ctx context.Context, isbn string) (*book.Metadata, error) {
+func (s *Book) GetBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
 	s.logger.Info("checking database for book", "isbn", isbn)
 
 	databaseOperationTime := time.Now()
@@ -70,8 +71,8 @@ func (s *Book) GetBook(ctx context.Context, isbn string) (*book.Metadata, error)
 	metadata, err := s.db.GetBookByISBN(ctx, isbn)
 	if err == nil {
 		s.logger.Info("book found in database",
-			slog.String("isbn", isbn),
-			slog.String("book_id", metadata.ID),
+			slog.String("isbn", isbn.String()),
+			slog.String("edition_id", metadata.ID.String()),
 			slog.String("duration", time.Since(databaseOperationTime).String()),
 		)
 
@@ -84,7 +85,7 @@ func (s *Book) GetBook(ctx context.Context, isbn string) (*book.Metadata, error)
 
 	s.logger.Info("book not found in database, fetching from external sources", "isbn", isbn)
 
-	result, err, _ := s.fetchGroup.Do(isbn, func() (any, error) {
+	result, err, _ := s.fetchGroup.Do(isbn.String(), func() (any, error) {
 		return s.FetchAndStoreBook(ctx, isbn)
 	})
 	if err != nil {
@@ -102,13 +103,13 @@ func (s *Book) GetBook(ctx context.Context, isbn string) (*book.Metadata, error)
 // FetchAndStoreBook fetches book data for a given ISBN from all configured
 // extractors, merges the results, and stores the merged metadata in the
 // database.
-func (s *Book) FetchAndStoreBook(ctx context.Context, isbn string) (*book.Metadata, error) {
+func (s *Book) FetchAndStoreBook(ctx context.Context, isbn identifier.ISBN) (*book.Metadata, error) {
 	if len(s.extractors) == 0 {
 		return nil, fmt.Errorf("%w", ErrNoExtractors)
 	}
 
 	s.logger.InfoContext(ctx, "fetching book data from external sources",
-		slog.String("isbn", isbn),
+		slog.String("isbn", isbn.String()),
 		slog.Int("extractor_count", len(s.extractors)),
 	)
 
@@ -122,7 +123,7 @@ func (s *Book) FetchAndStoreBook(ctx context.Context, isbn string) (*book.Metada
 	}
 
 	s.logger.InfoContext(ctx, "merging book data from sources",
-		slog.String("isbn", isbn),
+		slog.String("isbn", isbn.String()),
 		slog.Int("successful_sources", len(results)),
 		slog.Int("total_sources", len(s.extractors)),
 	)
@@ -133,7 +134,7 @@ func (s *Book) FetchAndStoreBook(ctx context.Context, isbn string) (*book.Metada
 	}
 
 	s.logger.InfoContext(ctx, "storing merged book metadata to database",
-		slog.String("isbn", isbn),
+		slog.String("isbn", isbn.String()),
 	)
 
 	storedMeta, err := s.db.UpsertBook(ctx, metadata)
@@ -142,8 +143,8 @@ func (s *Book) FetchAndStoreBook(ctx context.Context, isbn string) (*book.Metada
 	}
 
 	s.logger.InfoContext(ctx, "successfully fetched, merged, and stored book",
-		slog.String("isbn", isbn),
-		slog.String("book_id", storedMeta.ID),
+		slog.String("isbn", isbn.String()),
+		slog.String("edition_id", storedMeta.ID.String()),
 		slog.String("duration", time.Since(operationTime).String()),
 	)
 
@@ -152,7 +153,7 @@ func (s *Book) FetchAndStoreBook(ctx context.Context, isbn string) (*book.Metada
 
 // fetchFromAllExtractors fetches book data from all configured extractors
 // concurrently and returns only the successful results.
-func (s *Book) fetchFromAllExtractors(ctx context.Context, isbn string) []source.ExtractorResult {
+func (s *Book) fetchFromAllExtractors(ctx context.Context, isbn identifier.ISBN) []source.ExtractorResult {
 	type fetchResult struct {
 		err    error
 		result source.ExtractorResult
@@ -200,7 +201,7 @@ func (s *Book) fetchFromAllExtractors(ctx context.Context, isbn string) []source
 		if result.err != nil {
 			s.logger.WarnContext(ctx, "extractor failed",
 				slog.String("source", result.result.Source),
-				slog.String("isbn", isbn),
+				slog.String("isbn", isbn.String()),
 				slog.Any("error", result.err),
 			)
 

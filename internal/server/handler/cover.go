@@ -12,7 +12,7 @@ import (
 
 	"go.cipher.host/x/xcrypto/xrand"
 	"go.cipher.host/x/xnet/xhttp"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/storage"
 	ihttp "go.pagina394.com/librario/internal/xhttp"
 )
@@ -47,20 +47,15 @@ func (h *CoverHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			slog.String("path", r.URL.Path),
 		)
 		reqStartTime = time.Now()
-		identifier   = r.PathValue("identifier")
+		ident        = r.PathValue("identifier")
 	)
 
 	logger = logger.With(
-		slog.String("isbn_raw", identifier),
+		slog.String("isbn_raw", ident),
 	)
 
-	identifier = isbn.Normalize(identifier)
-
-	logger = logger.With(
-		slog.String("isbn_normalized", identifier),
-	)
-
-	if !isbn.Validate(identifier) {
+	isbn, err := identifier.NewISBN(ident)
+	if err != nil {
 		logger.Warn("invalid ISBN provided",
 			slog.String("duration", time.Since(reqStartTime).String()),
 		)
@@ -77,9 +72,13 @@ func (h *CoverHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	logger = logger.With(
+		slog.String("isbn_normalized", isbn.String()),
+	)
+
 	var (
-		coverPath = "covers/" + isbn.StoragePath(identifier)
-		coverName = identifier + ".jpg"
+		coverPath = "covers/" + isbn.StoragePath()
+		coverName = ident + ".jpg"
 	)
 
 	cover, err := h.storageProvider.Retrieve(r.Context(), coverPath, coverName)

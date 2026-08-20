@@ -15,10 +15,9 @@ import (
 	"github.com/jedisct1/go-sieve-cache/pkg/sievecache"
 	"go.cipher.host/x/xcrypto/xrand"
 	"go.cipher.host/x/xnet/xhttp"
-	"go.pagina394.com/librario/internal/book"
 	"go.pagina394.com/librario/internal/cacheutil"
 	"go.pagina394.com/librario/internal/database"
-	"go.pagina394.com/librario/internal/isbn"
+	"go.pagina394.com/librario/internal/identifier"
 	"go.pagina394.com/librario/internal/service"
 	"go.pagina394.com/librario/internal/source"
 	ihttp "go.pagina394.com/librario/internal/xhttp"
@@ -59,21 +58,16 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reqStartTime = time.Now()
 	)
 
-	identifier := strings.TrimPrefix(r.URL.Path, "/v1/book/")
+	rawISBN := strings.TrimPrefix(r.URL.Path, "/v1/book/")
 
-	identifier = strings.TrimSuffix(identifier, "/")
-
-	logger = logger.With(
-		slog.String("isbn_raw", identifier),
-	)
-
-	identifier = isbn.Normalize(identifier)
+	rawISBN = strings.TrimSuffix(rawISBN, "/")
 
 	logger = logger.With(
-		slog.String("isbn_normalized", identifier),
+		slog.String("isbn_raw", rawISBN),
 	)
 
-	if !isbn.Validate(identifier) {
+	isbn, err := identifier.NewISBN(rawISBN)
+	if err != nil {
 		logger.Warn("invalid ISBN provided",
 			slog.String("duration", time.Since(reqStartTime).String()),
 		)
@@ -89,6 +83,10 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
+
+	logger = logger.With(
+		slog.String("isbn_normalized", isbn.String()),
+	)
 
 	if h.cache != nil {
 		if cachedResponse, found := h.cache.Get(cacheutil.Key(r)); found {
@@ -113,12 +111,7 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var (
-		bookData *book.Metadata
-		err      error
-	)
-
-	bookData, err = h.service.GetBook(r.Context(), identifier)
+	bookData, err := h.service.GetBook(r.Context(), isbn)
 	if err != nil {
 		h.handleGetBookError(w, logger, err, reqStartTime, requestID)
 
@@ -163,8 +156,8 @@ func (h *BookHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	logger.Info("request completed successfully",
-		slog.String("book_id", bookData.ID),
-		slog.String("book_title", bookData.Title.Main),
+		slog.String("edition_id", bookData.ID.String()),
+		slog.String("edition_title", bookData.Title.Main),
 		slog.String("duration", time.Since(reqStartTime).String()),
 	)
 }
