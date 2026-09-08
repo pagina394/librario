@@ -6,6 +6,11 @@ SPDX-License-Identifier: CC0-1.0
 
 # Librario
 
+> [!IMPORTANT]  
+> We just spent months rewriting the database, which changed the API, so
+> the extractors are currently broken. Check tag `v0.0.1` if you want a
+> working version of the project.
+
 ![A screenshot of an example JSON output from the Librario
 API.](.assets/json-screenshot.png "Librario output")
 
@@ -24,11 +29,6 @@ to a PostgreSQL database for future lookups.
 You can think of **Librario** as a data source, or a knowledgeable
 companion that can provide comprehensive book information for online
 booksellers, libraries, book-related startups, bookworms, and more.
-
-> [!IMPORTANT]  
-> The API is unstable and doesn't have a tagged release yet. We just
-> spent months rewriting the database, which changed the API, so the
-> extractors are currently broken.
 
 ## Installation
 
